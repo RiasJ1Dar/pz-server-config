@@ -47,11 +47,16 @@ public sealed class McpContext
     public Workspace Workspace { get; }
     public string Lang { get; }
     public string? DefaultServer { get; }
+    /// <summary>--install and --steamcmd given to --mcp: defaults for the dedicated-server tools.</summary>
+    public string? Install { get; }
+    public string? SteamCmd { get; }
     public object Gate { get; } = new();
 
     public McpContext(CliOptions o)
     {
         Workspace = new Workspace(o.Profile is not null && Directory.Exists(o.Profile) ? o.Profile : null);
+        Install = o.Install;
+        SteamCmd = o.SteamCmd;
         if (Launcher.Options(Settings.Load(), o.Install).InstallDir is { Length: > 0 } inst) Workspace.ServerInstallDir = inst;
         Lang = o.Lang is not null && AppTexts.Languages.Contains(o.Lang) ? o.Lang : "en";
         DefaultServer = o.Server;
@@ -427,7 +432,7 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate)
         {
             cfg = Open(server);
-            o = Launcher.Options(Settings.Load(), install, steamcmd, steam: nosteam is null ? null : !nosteam.Value);
+            o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, steam: nosteam is null ? null : !nosteam.Value);
         }
         if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
         if (o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= (the app can download it in the Start view).");
@@ -459,7 +464,7 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate)
         {
             var cfg = Open(server);
-            var o = Launcher.Options(Settings.Load(), install, steamcmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb);
+            var o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb);
             if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
             if (o.UpdateMods && o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= or updateMods=false.");
             var path = scriptOnly ? Launcher.WriteScript(ctx.Workspace.ProfileDir, cfg.Name, o) : Launcher.Start(ctx.Workspace.ProfileDir, cfg.Name, o);

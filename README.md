@@ -48,7 +48,7 @@
 3. Виберіть сервер, змініть значення і натисніть **Зберегти** (Ctrl+S).
 4. Зміни діють з наступного запуску сервера. Під час запуску сервер сам перезаписує ці файли.
 
-Ключі командного рядка: `--profile <тека>`, `--server <назва>`, `--lang uk|en`, `--mcp`.
+Ключі командного рядка: `--profile <тека>`, `--server <назва>`, `--lang uk|en`, `--mcp`. Для окремого сервера: `--install <тека сервера>` і `--steamcmd <steamcmd.exe>` (у MCP це типові значення для `update_workshop_mods` і `start_server`).
 
 ### MCP
 
@@ -124,6 +124,6 @@ Screenshots are in the Ukrainian section above (the map picture there is the gam
 
 Downloads: `PzServerConfig.exe` (≈ 5 MB) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 60 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
 
-Command line: `--profile <dir>`, `--server <name>`, `--lang uk|en`, `--mcp`. MCP setup and build steps are in the Ukrainian section above; the commands are the same.
+Command line: `--profile <dir>`, `--server <name>`, `--lang uk|en`, `--mcp`; for a separate dedicated server `--install <server dir>` and `--steamcmd <steamcmd.exe>` (defaults for `update_workshop_mods` and `start_server` in MCP). MCP setup and build steps are in the Ukrainian section above; the commands are the same.
 
 Code under the [MIT](LICENSE) licence. This is an unofficial tool, not affiliated with The Indie Stone.
