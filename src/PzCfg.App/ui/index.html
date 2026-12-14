@@ -32,6 +32,7 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8L7 4Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7M8 21v-7h8v7"/></symbol>
   </defs>
 </svg>
@@ -42,6 +43,7 @@
     <button class="rail-btn" data-view="settings" id="tabSettings"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
     <button class="rail-btn" data-view="map" id="tabMap"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
     <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
+    <button class="rail-btn" data-view="players" id="tabPlayers"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
     <button class="rail-btn" data-view="launch" id="tabLaunch"><svg><use href="#i-play"/></svg><span data-t="viewLaunch"></span></button>
     <button class="rail-btn" id="backupsBtn"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
     <button class="rail-btn" id="mcpBtn"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
@@ -69,6 +71,10 @@
 
     <section class="view" id="view-settings">
       <aside class="side">
+        <div class="seg" id="modeSeg" role="radiogroup">
+          <button type="button" role="radio" data-mode="simple" data-t="modeSimple"></button>
+          <button type="button" role="radio" data-mode="advanced" data-t="modeAdvanced"></button>
+        </div>
         <div class="searchbox"><svg><use href="#i-search"/></svg><input id="search" type="search" autocomplete="off"></div>
         <label class="check"><input id="changedOnly" type="checkbox"> <span data-t="changedOnly"></span></label>
         <nav id="sections" class="sections"></nav>
@@ -98,7 +104,8 @@
       <aside class="side mods-side" id="modsSide"></aside>
       <main id="modsMain" class="main mods-main" tabindex="-1"></main>
     </section>
-      <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
+    <section class="view" id="view-players" hidden><main id="playersMain" class="main players-main" tabindex="-1"></main></section>
+    <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
@@ -107,5 +114,6 @@
 <script src="map.js"></script>
 <script src="mods.js"></script>
 <script src="launch.js"></script>
+<script src="players.js"></script>
 </body>
 </html>

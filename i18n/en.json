@@ -178,7 +178,120 @@
     "launchWriteScript": "Write script",
     "launchRun": "Start server",
     "launchStarted": "The server is starting in its own window",
-    "launchScriptWritten": "Script written: {0}"
+    "launchScriptWritten": "Script written: {0}",
+    "viewPlayers": "Players",
+    "plTitle": "Players and roles",
+    "plIntro": "Accounts, roles with their capabilities, default roles and bans from the server's database. They can be changed only while the server is stopped: the game keeps roles in memory and writes the database back. Every change backs the database up first.",
+    "plNoDb": "The server has no database yet ({0}). The server creates it on its first start: start it once and stop it.",
+    "plRunning": "The server is running (process {0}). You can only look now; stop the server to change players or roles.",
+    "plRecheck": "Check again",
+    "plPlayers": "Players ({0})",
+    "plFilter": "Find a player",
+    "plUser": "Name",
+    "plRole": "Role",
+    "plSteamId": "Steam ID",
+    "plLast": "Last login",
+    "plNever": "never joined",
+    "plNoPlayers": "No players.",
+    "plPassword": "Password",
+    "plSetPassword": "Password",
+    "plNewPassword": "New password for \"{0}\":",
+    "plBan": "Ban",
+    "plUnban": "Unban",
+    "plRemove": "Delete",
+    "plRemoveConfirm": "Delete the account \"{0}\"? The character in the world stays.",
+    "plAdd": "Add player",
+    "plAdded": "Player \"{0}\" added",
+    "plNeedNamePassword": "Enter a name and a password",
+    "plSaved": "Saved. Backup: {0}",
+    "plRoles": "Roles",
+    "plBuiltIn": "built-in",
+    "plBuiltInHint": "The game restores the built-in roles from its code on every start. \"Edit\" makes your own version of the role at the same level and moves its players to it. Technical roles (banned, user) can only be copied.",
+    "plNewRole": "New role",
+    "plEdit": "Edit",
+    "plView": "View",
+    "plDeleteRole": "Delete",
+    "plDeleteRoleConfirm": "Delete the role \"{0}\"? Its players ({1}) get the role for ordinary players.",
+    "plRoleName": "Name",
+    "plRoleDesc": "Description",
+    "plRoleColor": "Colour",
+    "plCaps": "Capabilities: {0} of {1}",
+    "plCapsCount": "capabilities: {0}",
+    "plCapsFilter": "Find a capability",
+    "plPlayersCount": "players: {0}",
+    "plSave": "Save",
+    "plDefaults": "Default roles",
+    "plDefaultsHint": "Which role the game gives in each case: new players, banned players, admins and so on.",
+    "plDef_defaultForBanned": "Banned",
+    "plDef_defaultForNewUser": "New players",
+    "plDef_defaultForUser": "Ordinary players",
+    "plDef_defaultForPriorityUser": "Priority players",
+    "plDef_defaultForObserver": "Observers",
+    "plDef_defaultForGM": "Game masters (GM)",
+    "plDef_defaultForOverseer": "Overseers",
+    "plDef_defaultForModerator": "Moderators",
+    "plDef_defaultForAdmin": "Admins",
+    "plBans": "Bans",
+    "plBannedIds": "Steam IDs ({0})",
+    "plBannedIps": "IP addresses ({0})",
+    "plIp": "IP address",
+    "plReason": "Reason",
+    "plBanAdd": "Ban",
+    "plNoBans": "None.",
+    "rb_banned": "Banned",
+    "rb_user": "Player",
+    "rb_priority": "Priority",
+    "rb_observer": "Observer",
+    "rb_gm": "Game master",
+    "rb_moderator": "Moderator",
+    "rb_admin": "Admin",
+    "cg_login": "Joining the server",
+    "cg_protect": "Protection from kicks and bans",
+    "cg_self": "Cheats for themselves",
+    "cg_others": "Acting on other players",
+    "cg_move": "Teleport and access",
+    "cg_info": "Viewing and logs",
+    "cg_items": "Items and XP",
+    "cg_world": "World, zombies and weather",
+    "cg_chat": "Chat and tickets",
+    "cg_moderation": "Moderation",
+    "cg_admin": "Server administration",
+    "cg_other": "Other",
+    "plStartFrom": "Copy rights from a role…",
+    "plShowAll": "All rights",
+    "plCapsHint": "The box next to a group turns on the whole group. Open a group to pick single rights; hover for a description.",
+    "rd_banned": "Cannot join the server.",
+    "rd_user": "An ordinary player with no extra rights.",
+    "rd_priority": "Skips the login queue.",
+    "rd_observer": "Teleport, god mode, entering safehouses; cannot add items or XP or change things.",
+    "rd_gm": "Teleport, god mode, items and XP, changes to the world.",
+    "rd_moderator": "Everything except editing roles, reloading Lua and changing server options.",
+    "rd_admin": "All rights.",
+    "plCopy": "Copy",
+    "plCopyTitle": "Copy of the role \"{0}\"",
+    "plReplaceTitle": "Your version of the role \"{0}\"",
+    "plReplaceNote": "The game restores the role \"{0}\" from its code on every start, so it cannot be changed itself. The app saves your version as a new role at the same level and moves the players with this role ({1}) and the defaults pointing to it to the new role. You can switch back in \"Default roles\" and in the player list.",
+    "plTechnical": "technical",
+    "plTechnicalHint": "A technical role: the game needs it, so it can only be copied.",
+    "plLevel": "Level",
+    "plLevelLowest": "Lowest",
+    "plLevelAfter": "After: {0}",
+    "plLevelHint": "The lower in the list, the higher the role: a higher role can manage players with lower roles.",
+    "modeSimple": "Simple",
+    "modeAdvanced": "Advanced",
+    "modeSimpleHint": "Options that can break the server start or players joining are locked",
+    "modeAdvancedHint": "All options can be changed, including network, world and protection",
+    "modeAdvancedConfirm": "The advanced mode lets you change ports, the map, the world id and anticheat. A wrong value can keep the server from starting or players from joining. Turn it on?",
+    "locked": "🔒 advanced mode",
+    "lock_net": "Network and joining: a wrong value can keep the server from starting or players from joining. Changed in the advanced mode.",
+    "lock_world": "World: a change can reset characters, regenerate the world or break the map. Mods and the map are easier to change on the Mods tab. Changed in the advanced mode.",
+    "lock_tech": "Technical: affects the server's performance and protection. Changed in the advanced mode.",
+    "hostTitle": "Built-in server (the game's Host button)",
+    "hostText": "The Host button starts the same server from the game, with this same profile folder. Everything you set up here (options, mods, spawn points, players and roles) applies to it too.",
+    "hostStep1": "At the top, pick the game's profile folder (usually C:\\Users\\<name>\\Zomboid) and the server \"{0}\".",
+    "hostStep2": "Set up the options, mods and spawn points and save.",
+    "hostStep3": "In the game: Host → pick the settings \"{0}\" → Start. No separate server from this tab is needed.",
+    "hostStep4": "Players and roles can be changed only while the hosting game is closed. The role database appears after the first host start, and the hosting player becomes an admin."
   },
   "err": {
     "boolean": "Must be true or false",
@@ -206,7 +319,25 @@
     "mods.version": "Made for game versions {0}–{1}, the game is {2}: the game does not load it",
     "mods.incompatible": "Incompatible with \"{0}\": the game does not let both be enabled",
     "mods.noWorkshop": "Not from the Workshop: players have to install it themselves",
-    "mods.hasErrors": "The mod set has errors; fix them first"
+    "mods.hasErrors": "The mod set has errors; fix them first",
+    "db.missing": "The server has no database yet: start the server once",
+    "db.running": "The server is running: stop it to change players and roles",
+    "db.noRole": "There is no role \"{0}\"",
+    "db.roleName": "Role name: 1 to {0} characters",
+    "db.roleDescription": "Description: at most {0} characters",
+    "db.badCapability": "Unknown capability: {0}",
+    "db.roleReadOnly": "A built-in role cannot be changed or deleted",
+    "db.roleExists": "The role \"{0}\" already exists",
+    "db.tooManyRoles": "Too many roles: the game allows up to 255",
+    "db.badDefault": "Unknown default role: {0}",
+    "db.noPlayer": "There is no player \"{0}\"",
+    "db.badUsername": "Name: 1 to 64 characters, no spaces at either end",
+    "db.playerExists": "The player \"{0}\" already exists",
+    "db.badSteamId": "A Steam ID is digits only",
+    "db.badIp": "A full IP address is needed, e.g. 192.168.0.5",
+    "db.missingArg": "Missing parameter {0}",
+    "db.badAction": "Unknown action: {0}",
+    "db.badReplace": "Only a built-in role other than the technical banned and user can be replaced; those can be copied"
   },
   "sections": {
     "_mods": "Mods and map",
@@ -417,5 +548,395 @@
     "UsePhysicsHitReaction": "Characters react to hits with physics (ragdoll).",
     "ChatMessageCharacterLimit": "Maximum length of one chat message, in characters.",
     "ChatMessageSlowModeTime": "Minimum pause between one player's messages, in seconds."
+  },
+  "caps": {
+    "LoginOnServer": [
+      "Join the server",
+      "Without it the player cannot join the server."
+    ],
+    "PriorityLogin": [
+      "Queue priority",
+      "Skips the login queue when the server is full."
+    ],
+    "CanAlwaysJoinServer": [
+      "Join a full server",
+      "Can join even when the player limit is reached."
+    ],
+    "CantBeKickedIfTooLaggy": [
+      "Not kicked for lag",
+      "The server does not kick the player for high ping."
+    ],
+    "ConnectWithDebug": [
+      "Join in debug mode",
+      "Can join with a game started with -debug."
+    ],
+    "BypassLuaChecksum": [
+      "Skip Lua checksum",
+      "Lets the player in even if their Lua files differ from the server's."
+    ],
+    "HideFromSteamUserList": [
+      "Hidden in the Steam list",
+      "Not shown in the Steam player list."
+    ],
+    "CantBeKickedByAnticheat": [
+      "Not kicked by anticheat",
+      "The anticheat does not kick the player."
+    ],
+    "CantBeKickedByUser": [
+      "Cannot be kicked",
+      "Moderators cannot kick the player."
+    ],
+    "CantBeBannedByAnticheat": [
+      "Not banned by anticheat",
+      "The anticheat does not ban the player."
+    ],
+    "CantBeBannedByUser": [
+      "Cannot be banned",
+      "Moderators cannot ban the player."
+    ],
+    "ToggleGodModHimself": [
+      "God mode (self)",
+      "Turns on god mode for themselves."
+    ],
+    "ToggleInvisibleHimself": [
+      "Invisible (self)",
+      "Becomes invisible to players and zombies."
+    ],
+    "ToggleInvincibleHimself": [
+      "Invincible (self)",
+      "Takes no damage."
+    ],
+    "ToggleNoclipHimself": [
+      "Noclip (self)",
+      "Walks through walls and objects."
+    ],
+    "ToggleUnlimitedEndurance": [
+      "Unlimited endurance",
+      "Never gets tired."
+    ],
+    "ToggleKnowAllRecipes": [
+      "Knows all recipes",
+      "Sees and can craft every recipe."
+    ],
+    "ToggleUnlimitedAmmo": [
+      "Unlimited ammo",
+      "Ammo never runs out."
+    ],
+    "ToggleUnlimitedCarry": [
+      "Unlimited carry",
+      "Can carry any weight."
+    ],
+    "UseFastMoveCheat": [
+      "Fast move",
+      "Fast movement cheat."
+    ],
+    "UseTimedActionInstantCheat": [
+      "Instant actions",
+      "Timed actions (crafting, repairs…) finish at once."
+    ],
+    "UseZombieDontAttackCheat": [
+      "Zombies ignore",
+      "Zombies do not attack the player."
+    ],
+    "UseBuildCheat": [
+      "Build cheat",
+      "Build without materials or skills."
+    ],
+    "UseMovablesCheat": [
+      "Movables cheat",
+      "Move and dismantle any furniture."
+    ],
+    "UseFarmingCheat": [
+      "Farming cheat",
+      "Controls plant growth."
+    ],
+    "UseFishingCheat": [
+      "Fishing cheat",
+      "Fishing debug tools."
+    ],
+    "UseHealthCheat": [
+      "Health cheat",
+      "Heals and changes health."
+    ],
+    "UseMechanicsCheat": [
+      "Mechanics cheat",
+      "Repairs and changes vehicles without skills."
+    ],
+    "CanMedicalCheat": [
+      "Medical cheat",
+      "Admin medical tools."
+    ],
+    "AnimalCheats": [
+      "Animal cheats",
+      "Spawns and changes animals."
+    ],
+    "GeneralCheats": [
+      "General cheats",
+      "The general admin cheat menu."
+    ],
+    "FactionCheat": [
+      "Faction cheat",
+      "Manages any faction."
+    ],
+    "ToggleWriteRoleNameAbove": [
+      "Role name above head",
+      "Shows the role name above the character."
+    ],
+    "ToggleGodModEveryone": [
+      "God mode (others)",
+      "Turns on god mode for other players."
+    ],
+    "ToggleInvisibleEveryone": [
+      "Invisible (others)",
+      "Makes other players invisible."
+    ],
+    "ToggleNoclipEveryone": [
+      "Noclip (others)",
+      "Turns on noclip for other players."
+    ],
+    "CanModifyPlayerStatsInThePlayerStatsUI": [
+      "Edit player stats",
+      "Changes skills and stats in the player stats window."
+    ],
+    "CanModifyBodyStats": [
+      "Edit body stats",
+      "Changes hunger, fatigue, injuries and so on."
+    ],
+    "InspectPlayerInventory": [
+      "Inspect inventories",
+      "Sees other players' inventories."
+    ],
+    "CanSeePlayersStats": [
+      "See player stats",
+      "Opens other players' stats window."
+    ],
+    "TeleportToPlayer": [
+      "Teleport to a player",
+      "Moves to another player."
+    ],
+    "TeleportToCoordinates": [
+      "Teleport to coordinates",
+      "Moves to any point of the map."
+    ],
+    "TeleportPlayerToAnotherPlayer": [
+      "Teleport others",
+      "Moves one player to another."
+    ],
+    "CanOpenLockedDoors": [
+      "Open locked doors",
+      "Opens locked doors."
+    ],
+    "CanGoInsideSafehouses": [
+      "Enter safehouses",
+      "Enters other players' safehouses."
+    ],
+    "SeeWorldMap": [
+      "World map",
+      "Opens the whole world map."
+    ],
+    "SeePlayersConnected": [
+      "See who is online",
+      "Sees who is on the server."
+    ],
+    "SeesInvisiblePlayers": [
+      "See invisible players",
+      "Sees invisible players."
+    ],
+    "SeePublicServerOptions": [
+      "See server options",
+      "Sees the public server options."
+    ],
+    "CanSeeAll": [
+      "See everything",
+      "Sees everything around, without line-of-sight limits."
+    ],
+    "CanHearAll": [
+      "Hear everything",
+      "Hears every sound and chat."
+    ],
+    "SeeNetworkUsers": [
+      "See accounts",
+      "Sees all accounts of the server."
+    ],
+    "ModifyNetworkUsers": [
+      "Edit accounts",
+      "Changes accounts of players with a lower role."
+    ],
+    "GetSteamScoreboard": [
+      "Steam scoreboard",
+      "Sees players' Steam data in the scoreboard."
+    ],
+    "GetStatistic": [
+      "Server statistics",
+      "Opens the server statistics."
+    ],
+    "PVPLogTool": [
+      "PvP log",
+      "Views the player-versus-player log."
+    ],
+    "UseLootLog": [
+      "Loot log",
+      "Views the loot log."
+    ],
+    "CanSeeMessageForAdmin": [
+      "Admin messages",
+      "Sees messages meant for admins."
+    ],
+    "AddItem": [
+      "Add items",
+      "Creates any item."
+    ],
+    "AddXP": [
+      "Add XP",
+      "Adds skill experience."
+    ],
+    "EditItem": [
+      "Edit items",
+      "Changes item properties."
+    ],
+    "UseLootZed": [
+      "LootZed",
+      "Loot spawn inspection tool."
+    ],
+    "UseBrushToolManager": [
+      "Brush tool",
+      "Paints and removes tiles and objects on the map."
+    ],
+    "StartStopRain": [
+      "Rain",
+      "Starts and stops rain."
+    ],
+    "ClimateManager": [
+      "Weather and climate",
+      "Controls the weather."
+    ],
+    "MakeEventsAlarmGunshot": [
+      "Alarm and gunshot events",
+      "Creates alarm and gunshot sounds that attract zombies."
+    ],
+    "CreateHorde": [
+      "Create hordes",
+      "Spawns zombies and hordes."
+    ],
+    "CreateStory": [
+      "Create stories",
+      "Creates random scenes and stories in the world."
+    ],
+    "ManipulateZombie": [
+      "Manage zombies",
+      "Changes and removes zombies."
+    ],
+    "ManipulateVehicle": [
+      "Manage vehicles",
+      "Spawns, repairs and removes vehicles."
+    ],
+    "PopmanManage": [
+      "Zombie population",
+      "Zombie population tools."
+    ],
+    "EditMapSymbols": [
+      "Map symbols",
+      "Edits map symbols."
+    ],
+    "CanSetupSafehouses": [
+      "Safehouses",
+      "Creates and changes safehouses."
+    ],
+    "CanSetupNonPVPZone": [
+      "Non-PvP zones",
+      "Creates zones where players cannot be hurt."
+    ],
+    "SaveWorld": [
+      "Save the world",
+      "Saves the world by command."
+    ],
+    "AdminChat": [
+      "Admin chat",
+      "Writes in the admin chat."
+    ],
+    "DisplayServerMessage": [
+      "Server message",
+      "Sends a message to all players."
+    ],
+    "IgnoreChatSlowMode": [
+      "Ignore chat slow mode",
+      "Chats without the slow-mode delay."
+    ],
+    "EmptyLinesInChat": [
+      "Empty chat lines",
+      "Can send empty lines."
+    ],
+    "AnswerTickets": [
+      "Answer tickets",
+      "Reads and answers players' tickets."
+    ],
+    "KickUser": [
+      "Kick players",
+      "Disconnects players from the server."
+    ],
+    "BanUnbanUser": [
+      "Ban players",
+      "Bans and unbans players."
+    ],
+    "ManipulateWhitelist": [
+      "Whitelist",
+      "Adds and removes accounts."
+    ],
+    "ChangeAccessLevel": [
+      "Change roles",
+      "Gives players roles."
+    ],
+    "ReadUserLog": [
+      "Read user log",
+      "Reads warnings and notes about players."
+    ],
+    "AddUserlog": [
+      "Add to user log",
+      "Adds warnings to players."
+    ],
+    "WorkWithUserlog": [
+      "Manage user log",
+      "Changes and removes log entries."
+    ],
+    "RolesRead": [
+      "See roles",
+      "Sees roles and their capabilities."
+    ],
+    "RolesWrite": [
+      "Edit roles",
+      "Creates and changes roles."
+    ],
+    "SandboxOptions": [
+      "Sandbox options",
+      "Changes sandbox options in game."
+    ],
+    "ChangeAndReloadServerOptions": [
+      "Change server options",
+      "Changes and reloads server options."
+    ],
+    "ReloadLuaFiles": [
+      "Reload Lua",
+      "Reloads Lua files on the server."
+    ],
+    "ManipulateMods": [
+      "Manage mods",
+      "Changes the server's mods from the game."
+    ],
+    "QuitWorld": [
+      "Stop the server",
+      "Stops the server by command."
+    ],
+    "DebugConsole": [
+      "Debug console",
+      "Opens the Lua console."
+    ],
+    "UseDebugContextMenu": [
+      "Debug context menu",
+      "Debug items in the context menu."
+    ],
+    "UIManagerProcessCommands": [
+      "UI manager commands",
+      "A technical right for UI debugging."
+    ]
   }
 }

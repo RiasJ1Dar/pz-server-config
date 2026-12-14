@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
@@ -476,6 +477,129 @@ public sealed class PzTools(McpContext ctx)
                 workshopItems = DedicatedServer.WorkshopIds(cfg),
                 note = scriptOnly ? "Run the script to start the server." : "The server is starting in its own window; it is ready when the log shows *** SERVER STARTED ***.",
             });
+        }
+    }
+
+    private string PlayersChange(ServerConfig cfg, string action, JsonObject args, string? lang)
+    {
+        try
+        {
+            var backup = PlayersApi.Apply(cfg, action, args);
+            return Json(new { ok = true, backup, note = "Takes effect on the next server start." });
+        }
+        catch (ServerDbException ex)
+        {
+            throw new McpException(AppTexts.Load(Lang(lang)).Error(new ValueError(ex.Code, ex.Args)));
+        }
+    }
+
+    [McpServerTool(Name = "get_players", ReadOnly = true, Idempotent = true)]
+    [Description("Accounts, roles with their capabilities, default roles and bans from the server's database (<profile>\\db\\<server>.db). exists=false means the server was never started; running lists server process ids (changes are refused while it runs).")]
+    public string GetPlayers(
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Include the list of all capability names")] bool capabilities = false)
+    {
+        lock (ctx.Gate)
+        {
+            var st = PlayersApi.State(Open(server));
+            if (!capabilities) st.Remove("capabilities");
+            return st.ToJsonString(Catalog.Json);
+        }
+    }
+
+    [McpServerTool(Name = "edit_player", Destructive = true)]
+    [Description("Changes one account: add (with password, optional role), remove, setRole, setPassword, ban, unban (ban by name gives the role for banned players). Only while the server is stopped; the database is backed up first.")]
+    public string EditPlayer(
+        [Description("add, remove, setRole, setPassword, ban or unban")] string action,
+        [Description("Player's user name")] string username,
+        [Description("Password for add or setPassword")] string? password = null,
+        [Description("Role name or id for add or setRole")] string? role = null,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var args = new JsonObject { ["username"] = username, ["password"] = password, ["role"] = role };
+            var (act, ban) = action switch
+            {
+                "add" => ("addPlayer", (bool?)null),
+                "remove" => ("removePlayer", null),
+                "setRole" => ("setRole", null),
+                "setPassword" => ("setPassword", null),
+                "ban" => ("banPlayer", true),
+                "unban" => ("banPlayer", false),
+                _ => throw new McpException("action: add, remove, setRole, setPassword, ban or unban"),
+            };
+            if (ban is not null) args["ban"] = ban;
+            if (role is null) args.Remove("role");
+            return PlayersChange(Open(server), act, args, lang);
+        }
+    }
+
+    [McpServerTool(Name = "save_role", Destructive = false)]
+    [Description("Adds a custom role (no id) or changes one (id from get_players). capabilities replaces the whole list; names are from get_players capabilities=true. The game restores built-in roles from its code on every start, so to change admin, moderator, gm, observer or priority give replaces=<that role>: a new role at its level takes over its players and defaults. banned and user can only be copied (after=<role>). Only while the server is stopped.")]
+    public string SaveRole(
+        [Description("Role name, up to 64 characters")] string name,
+        [Description("Capability names, e.g. LoginOnServer, TeleportToPlayer")] string[] capabilities,
+        [Description("Id of the role to change; omit to add a new role")] int? id = null,
+        [Description("Description")] string? description = null,
+        [Description("Colour as three numbers 0..1 (r, g, b)")] double[]? color = null,
+        [Description("Role (name or id) to place this one right after, i.e. its level; omit for the lowest level")] string? after = null,
+        [Description("Built-in role (name or id) this new role takes the place of")] string? replaces = null,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var role = new JsonObject
+            {
+                ["id"] = id, ["name"] = name, ["description"] = description, ["after"] = after, ["replaces"] = replaces,
+                ["color"] = color is null ? null : new JsonArray(color.Select(v => (JsonNode)v).ToArray()),
+                ["capabilities"] = new JsonArray(capabilities.Select(c => (JsonNode)c).ToArray()),
+            };
+            return PlayersChange(Open(server), "saveRole", new JsonObject { ["role"] = role }, lang);
+        }
+    }
+
+    [McpServerTool(Name = "delete_role", Destructive = true)]
+    [Description("Deletes a custom role. Its players get the role for ordinary players and default roles pointing to it go back to the built-in ones, as in the game.")]
+    public string DeleteRole(
+        [Description("Role name or id")] string role,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate) return PlayersChange(Open(server), "deleteRole", new JsonObject { ["role"] = role }, lang);
+    }
+
+    [McpServerTool(Name = "set_default_role", Destructive = false, Idempotent = true)]
+    [Description("Sets which role the game gives in a case: defaultForNewUser, defaultForUser, defaultForBanned, defaultForPriorityUser, defaultForObserver, defaultForGM, defaultForOverseer, defaultForModerator, defaultForAdmin.")]
+    public string SetDefaultRole(
+        [Description("One of the defaultFor… keys")] string key,
+        [Description("Role name or id")] string role,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate) return PlayersChange(Open(server), "setDefault", new JsonObject { ["key"] = key, ["role"] = role }, lang);
+    }
+
+    [McpServerTool(Name = "ban", Destructive = true)]
+    [Description("Bans or un-bans a Steam ID or an IP address (give one of them). To ban an account by name use edit_player action=ban.")]
+    public string Ban(
+        [Description("Steam ID (digits)")] string? steamId = null,
+        [Description("Full IP address")] string? ip = null,
+        [Description("Reason shown in the list")] string? reason = null,
+        [Description("User name to note with an IP ban")] string? username = null,
+        [Description("false to remove the ban")] bool ban = true,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            if ((steamId is null) == (ip is null)) throw new McpException("Give steamId or ip.");
+            var cfg = Open(server);
+            return steamId is not null
+                ? PlayersChange(cfg, "banSteamId", new JsonObject { ["steamId"] = steamId, ["reason"] = reason, ["ban"] = ban }, lang)
+                : PlayersChange(cfg, "banIp", new JsonObject { ["ip"] = ip, ["username"] = username, ["reason"] = reason, ["ban"] = ban }, lang);
         }
     }
 

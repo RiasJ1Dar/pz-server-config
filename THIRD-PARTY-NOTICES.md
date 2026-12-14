@@ -58,3 +58,19 @@ https://github.com/dotnet/runtime
 ## Microsoft.Web.WebView2
 
 Microsoft licence that allows redistribution: https://www.nuget.org/packages/Microsoft.Web.WebView2/
+
+## BCrypt.Net-Next 4.2.0 (MIT)
+
+https://github.com/BcryptNet/bcrypt.net — Copyright (c) 2006-2021 Chris McKee, Ryan D. Emerl, Damien Miller
+
+## Microsoft.Data.Sqlite, System.Management (MIT)
+
+https://github.com/dotnet/efcore, https://github.com/dotnet/runtime — Copyright (c) .NET Foundation and Contributors
+
+## SQLitePCLRaw 3.0.5 (Apache-2.0)
+
+https://github.com/ericsink/SQLitePCL.raw — Copyright 2014-2026 SourceGear, LLC
+
+## SQLite (public domain)
+
+https://www.sqlite.org/copyright.html — the native e_sqlite3 library built from SQLite.

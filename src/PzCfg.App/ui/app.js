@@ -77,6 +77,7 @@ function applyTexts() {
   document.documentElement.lang = S.lang;
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   $('search').placeholder = t('search');
+  paintMode();
   document.title = t('title');
   for (const [id, key] of [['openFolder', 'profileOpen'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
     $(id).title = t(key);
@@ -87,6 +88,7 @@ function applyTexts() {
   if (window.MapView) window.MapView.texts();
   if (window.ModsView) window.ModsView.texts();
   if (window.LaunchView) window.LaunchView.texts();
+  if (window.PlayersView) window.PlayersView.texts();
 }
 
 // ---------- start ----------
@@ -119,7 +121,7 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
-const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', launch: 'tabLaunch' };
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch' };
 function showView(v) {
   S.view = v in VIEWS ? v : 'settings';
   localStorage.setItem('view', S.view);
@@ -131,6 +133,7 @@ function showView(v) {
   if (S.view === 'map' && window.MapView) window.MapView.show();
   if (S.view === 'mods' && window.ModsView) window.ModsView.show();
   if (S.view === 'launch' && window.LaunchView) window.LaunchView.show();
+  if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
 }
 
 function setProfile(profile, servers, preferred) {
@@ -163,6 +166,7 @@ function applyState(data, keepPending = false) {
   if (window.MapView) window.MapView.serverChanged(keepPending);
   if (window.ModsView) window.ModsView.serverChanged(keepPending);
   if (window.LaunchView) window.LaunchView.serverChanged();
+  if (window.PlayersView) window.PlayersView.serverChanged();
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
   renderNav();
@@ -267,6 +271,8 @@ function card(o, sectionLabel) {
   if (o.status === 'missing') badges.push(el('span', { class: 'badge warn', text: t('statusMissing') }));
   if (o.status === 'invalid') badges.push(el('span', { class: 'badge err', text: t('statusInvalid') + ': ' + o.value }));
   badges.push(el('span', { class: 'badge chg', 'data-chg': '1', text: t('changed'), hidden: !S.pending.has(o.id) }));
+  const locked = S.mode === 'simple' && !!o.lock;
+  if (locked) badges.unshift(el('span', { class: 'badge lock', text: t('locked'), title: t('lock_' + o.lock) }));
   box.append(el('div', { class: 'head' }, el('span', { class: 'name', text: o.name }), el('code', { class: 'key', text: o.key }), badges));
 
   const ctl = el('div', { class: 'ctl' });
@@ -304,6 +310,10 @@ function card(o, sectionLabel) {
       ctl.append(eye);
     }
   }
+  if (locked) {
+    ctl.querySelectorAll('input, select, textarea, button').forEach(x => { x.disabled = true; });
+    ctl.title = t('lock_' + o.lock);
+  }
   box.append(ctl);
 
   const descSrc = o.descriptionSource === 'app' ? el('span', { class: 'badge', text: t('descOwn') }) : null;
@@ -311,7 +321,7 @@ function card(o, sectionLabel) {
   box.append(el('div', { class: 'err', hidden: !S.errors.has(o.id), text: S.errors.get(o.id) ?? '' }));
 
   const foot = el('div', { class: 'foot' });
-  if (o.default !== null && o.default !== undefined) {
+  if (o.default !== null && o.default !== undefined && !locked) {
     const shown = o.type === 'enum' ? `${o.default} — ${(o.enumLabels ?? [])[Number(o.default) - 1] ?? ''}`
       : o.type === 'boolean' ? (o.default === 'true' ? t('on') : t('off'))
       : (o.default === '' ? '""' : o.default);
@@ -323,6 +333,7 @@ function card(o, sectionLabel) {
   box.append(foot);
   if (S.pending.has(o.id)) box.classList.add('changed');
   if (S.errors.has(o.id)) box.classList.add('invalid');
+  if (locked) box.classList.add('locked');
   return box;
 }
 
@@ -470,7 +481,28 @@ $('tabSettings').addEventListener('click', () => showView('settings'));
 $('tabMap').addEventListener('click', () => showView('map'));
 $('tabMods').addEventListener('click', () => showView('mods'));
 $('tabLaunch').addEventListener('click', () => showView('launch'));
+$('tabPlayers').addEventListener('click', () => showView('players'));
 $('themeBtn').addEventListener('click', cycleTheme);
+// Simple mode locks options whose wrong value can break the server; advanced unlocks them.
+S.mode = localStorage.getItem('mode') === 'advanced' ? 'advanced' : 'simple';
+function paintMode() {
+  if (!S.texts) return;
+  for (const b of $('modeSeg').querySelectorAll('button')) {
+    const on = b.dataset.mode === S.mode;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.title = t(b.dataset.mode === 'simple' ? 'modeSimpleHint' : 'modeAdvancedHint');
+  }
+}
+$('modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b || b.dataset.mode === S.mode) return;
+  if (b.dataset.mode === 'advanced' && !window.confirm(t('modeAdvancedConfirm'))) return;
+  S.mode = b.dataset.mode;
+  localStorage.setItem('mode', S.mode);
+  paintMode();
+  if (S.data) renderMain();
+});
 $('server').addEventListener('change', e => {
   if (!confirmLeave()) { e.target.value = S.server; return; }
   guard(() => load(e.target.value));

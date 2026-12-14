@@ -80,6 +80,11 @@ window.LaunchView = (() => {
     main.replaceChildren();
     const s = L.state;
     main.append(el('h2', { text: t('launchTitle') }), el('p', { class: 'hint', text: t('launchIntro') }));
+    // The game's own Host button starts the same server program with these files, so the settings apply there too.
+    main.append(el('details', { class: 'panel host-help' },
+      el('summary', { text: t('hostTitle') }),
+      el('p', { class: 'hint', text: t('hostText', A.S.server ?? 'servertest') }),
+      el('ol', {}, ...['hostStep1', 'hostStep2', 'hostStep3', 'hostStep4'].map(k => el('li', { text: t(k, A.S.server ?? 'servertest') })))));
     if (!s) return;
 
     main.append(panel(t('launchInstall'),

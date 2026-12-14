@@ -75,7 +75,8 @@ public sealed record OptionView(
     bool Generated,
     IReadOnlyList<string>? EnumLabels,
     string? Value,
-    string Status);
+    string Status,
+    string? Lock = null);
 
 public sealed record SectionView(string Id, string Kind, string Name, int Count, bool SteamOnly);
 
@@ -92,6 +93,20 @@ public sealed class Catalog
         Game = game;
         Texts = texts;
     }
+
+    /// <summary>
+    /// Server options locked in the simple mode, with the reason: a wrong value can keep the server from starting,
+    /// players from joining (net), reset or break the world (world) or hurt performance and protection (tech).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Locks = new Dictionary<string, string>
+    {
+        ["DefaultPort"] = "net", ["UDPPort"] = "net", ["UPnP"] = "net", ["RCONPort"] = "net", ["server_browser_announced_ip"] = "net",
+        ["ServerPlayerID"] = "net", ["PingLimit"] = "net", ["LoginQueueEnabled"] = "net", ["LoginQueueConnectTimeout"] = "net",
+        ["DenyLoginOnOverloadedServer"] = "net", ["SteamVAC"] = "net", ["DoLuaChecksum"] = "net",
+        ["ResetID"] = "world", ["Seed"] = "world", ["Map"] = "world", ["Mods"] = "world", ["WorkshopItems"] = "world", ["SpawnPoint"] = "world",
+        ["MaxPacketsPerSecond"] = "tech", ["SwitchZombiesOwnershipEachUpdate"] = "tech", ["MultiplayerStatisticsPeriod"] = "tech",
+        ["ChatStreams"] = "tech", ["ClientCommandFilter"] = "tech", ["BadWordListFile"] = "tech", ["GoodWordListFile"] = "tech",
+    };
 
     private static readonly HashSet<string> ModKeys = ["Mods", "Map", "WorkshopItems"];
 
@@ -169,7 +184,8 @@ public sealed class Catalog
         return new OptionView(d.Id, d.Kind == OptionKind.Server ? "server" : "sandbox", d.Key,
             d.Type.ToString().ToLowerInvariant(), name, desc, src, section,
             d.Group is not null || ModKeys.Contains(d.Key),
-            d.Min, d.Max, d.Count, d.MaxLength, d.Default, d.Generated, labels, value, status);
+            d.Min, d.Max, d.Count, d.MaxLength, d.Default, d.Generated, labels, value, status,
+            d.Kind == OptionKind.Server ? Locks.GetValueOrDefault(d.Key) ?? (d.Key.StartsWith("AntiCheat", StringComparison.Ordinal) ? "tech" : null) : null);
     }
 
     public IReadOnlyList<OptionView> Views(ServerConfig? cfg) => Schema.All.Select(d => View(d, cfg)).ToList();

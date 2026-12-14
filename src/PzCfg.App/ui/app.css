@@ -119,7 +119,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 @media (max-width: 1100px) { .title { display: none; } }
 
 /* ---------- controls ---------- */
-select, input[type=text], input[type=search], input[type=number], textarea {
+select, input[type=text], input[type=password], input[type=search], input[type=number], textarea {
   background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
   padding: 6px 10px; min-height: 32px; transition: border-color var(--fast);
 }
@@ -344,3 +344,45 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 .launch-items { display: flex; flex-wrap: wrap; gap: 6px; }
 .launch-log { max-height: 260px; overflow: auto; margin: 0; padding: 8px 10px; border-radius: var(--r); background: var(--surface-2);
   border: 1px solid var(--line); font: 12px/1.45 var(--mono, ui-monospace, Consolas, monospace); white-space: pre-wrap; }
+
+/* ---------- players ---------- */
+.players-main { max-width: 1100px; }
+.players-main .panel { margin-bottom: 12px; }
+.players-main .panel h3 input[type=search] { max-width: 260px; font-weight: 400; }
+.panel h4 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+table.list td.actions { text-align: right; white-space: nowrap; }
+table.list td.actions .btn + .btn { margin-left: 4px; }
+.pl-add input[type=text], .pl-add input[type=password] { max-width: 220px; }
+.pl-roles { display: flex; flex-direction: column; gap: 4px; }
+.pl-role { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.pl-role-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pl-role-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-strong); flex: none; }
+.pl-defaults { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; }
+.pl-defaults label.stack, .pl-form label.stack, label.stack.pl-level { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.pl-form { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px 12px; margin-bottom: 10px; }
+.pl-groups { max-height: 52vh; overflow: auto; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.pl-groups details { border: 1px solid var(--line); border-radius: var(--r-sm); }
+.pl-groups summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; list-style: none; }
+.pl-groups summary::-webkit-details-marker { display: none; }
+.pl-groups summary::before { content: '\25B8'; color: var(--faint); width: 10px; }
+.pl-groups details[open] summary::before { content: '\25BE'; }
+.pl-groups summary b { flex: 1; font-weight: 600; }
+.pl-groups summary input { width: 16px; height: 16px; accent-color: var(--chg); }
+.pl-caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 12px; padding: 2px 10px 8px 34px; }
+.pl-caps-bar { flex-wrap: wrap; }
+.pl-caps-bar select { max-width: 260px; }
+.pl-caps .check { min-height: 24px; }
+dialog.wide { width: min(1000px, 92vw); }
+dialog .row { display: flex; align-items: center; gap: 8px; }
+dialog .row input[type=search] { flex: 1; }
+.pl-level { max-width: 420px; margin: 6px 0; }
+.seg { display: flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.seg button { flex: 1; padding: 6px 8px; background: transparent; color: var(--muted); border: 0; cursor: pointer; font: inherit; }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button.on { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.opt.locked .ctl { opacity: .6; cursor: not-allowed; }
+.badge.lock { background: var(--warn-bg); color: var(--warn); }
+.host-help summary { cursor: pointer; font-weight: 600; }
+.host-help ol { margin: 6px 0 0 18px; display: grid; gap: 4px; }

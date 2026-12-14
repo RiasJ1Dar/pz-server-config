@@ -87,6 +87,8 @@ public sealed class Bridge
         "pickInstall" => PickInstall(p["server"]!.GetValue<string>()),
         "launchScript" => LaunchScript(p["server"]!.GetValue<string>(), false),
         "launchStart" => LaunchScript(p["server"]!.GetValue<string>(), true),
+        "players" => PlayersApi.State(_ws.Open(p["server"]!.GetValue<string>())),
+        "playersAction" => PlayersAction(p),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
@@ -111,6 +113,7 @@ public sealed class Bridge
     {
         ["app"] = Texts.Root["app"]!.DeepClone(),
         ["err"] = Texts.Root["err"]!.DeepClone(),
+        ["caps"] = Texts.Root["caps"]?.DeepClone(),
     };
 
     private JsonObject SetLang(string lang)
@@ -427,6 +430,20 @@ public sealed class Bridge
         finally
         {
             lock (_gate) _updating = false;
+        }
+    }
+
+    private JsonObject PlayersAction(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        try
+        {
+            var backup = PlayersApi.Apply(cfg, p["action"]!.GetValue<string>(), p);
+            return new JsonObject { ["ok"] = true, ["backup"] = backup, ["state"] = PlayersApi.State(cfg) };
+        }
+        catch (ServerDbException ex)
+        {
+            throw new InvalidOperationException(Texts.Error(new ValueError(ex.Code, ex.Args)));
         }
     }
 
