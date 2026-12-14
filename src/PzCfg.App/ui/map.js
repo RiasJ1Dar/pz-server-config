@@ -776,6 +776,40 @@
     return [Math.round(M.view.cx), Math.round(M.view.cy), false];
   }
 
+  /** Where IsoScene puts a world point in the picture (same constants as IsoScene.cs), and the picture's size. */
+  function isoGeom(x, y, n, z0, z1) {
+    const s = Math.min(1, Math.max(0.05, Math.min(0.5, 2400 / (2 * n * 64))));
+    const top = 448 + (z1 - z0) * 192;
+    return {
+      w: Math.floor(2 * n * 64 * s) + 4,
+      h: Math.floor((top + 2 * n * 32 + 64) * s) + 4,
+      at: (wx, wy, z) => {
+        const rx = wx - x, ry = wy - y, zz = Math.min(z1, Math.max(z0, z || 0));
+        return [((rx - ry) * 64 + n * 64) * s, ((rx + ry) * 32 + top - (zz - z0) * 192) * s];
+      },
+    };
+  }
+
+  function isoOverlay(img, g, marks) {
+    const pic = el('div', { class: 'iso-pic' }, img);
+    const pct = (v, total) => (v / total * 100).toFixed(3) + '%';
+    for (const m of [...marks].reverse()) {
+      const [px, py] = g.at(m.x + 0.5, m.y + 0.5, m.z);
+      const dot = el('span', { class: 'iso-dot' });
+      dot.style.left = pct(px, g.w);
+      dot.style.top = pct(py, g.h);
+      dot.style.background = m.color;
+      pic.append(dot);
+      if (!m.label) continue;
+      const lab = el('span', { class: 'iso-label', text: m.label });
+      lab.style.left = dot.style.left;
+      lab.style.top = dot.style.top;
+      lab.style.color = m.color;
+      pic.append(lab);
+    }
+    return pic;
+  }
+
   function showIso() {
     if (!M.view || !M.state?.lots) return;
     const [cx, cy, picked] = isoCenter();
@@ -795,12 +829,14 @@
         }
       });
       if (picked) marks.unshift({ x: cx, y: cy, color: '#ffffff', label: t('isoHere') });
-      const q = { x, y, w: n, h: n, z0: 0, z1: ISO.roofs ? 7 : 0, marks: marks.slice(0, 400) };
+      const z1 = ISO.roofs ? 7 : 0;
+      // The picture comes without marks: points and names are drawn over it here, so they stay readable at any zoom.
+      const q = { x, y, w: n, h: n, z0: 0, z1, marks: [] };
       box.classList.remove('full');
       box.replaceChildren(el('p', { class: 'muted', text: t('isoLoading') }));
       const img = new Image();
       img.alt = t('isoTitle', cx, cy);
-      img.onload = () => box.replaceChildren(img);
+      img.onload = () => box.replaceChildren(isoOverlay(img, isoGeom(x, y, n, 0, z1), marks.slice(0, 400)));
       img.onerror = () => box.replaceChildren(el('p', { class: 'muted', text: t('isoFailed') }));
       img.onclick = () => box.classList.toggle('full');
       img.src = 'iso.png?q=' + encodeURIComponent(JSON.stringify(q));

@@ -722,7 +722,7 @@ public sealed class PzTools(McpContext ctx)
             if (packs.SpriteCount == 0) throw new McpException("No texture packs found in the game folder");
             var all = Marks(marks);
             if (spawns) all.AddRange(MapView.SpawnMarks(ctx.Workspace, cfg, x, y, width, height));
-            scene = IsoScene.Build(lots, packs, x, y, width, height, zMin, zMax, null, all);
+            scene = IsoScene.Build(lots, packs, x, y, width, height, zMin, zMax, null, all, ctx.Workspace.ErosionFor(cfg));
         }
         var png = IsoPicture.Render(scene, title);
         var file = PictureFile(path, $"place_{x}_{y}_{width}x{height}_z{scene.ZMin}-{scene.ZMax}.png");

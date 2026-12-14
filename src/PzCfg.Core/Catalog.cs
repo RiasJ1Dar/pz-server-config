@@ -331,6 +331,13 @@ public sealed class Workspace
         }
     }
 
+    /// <summary>
+    /// The game's erosion for a server's world: the tables from the game's jar and the seeds of the server's save
+    /// (Saves\Multiplayer\&lt;name&gt;\erosion.ini) or, before its first start, the defaults a new save gets.
+    /// </summary>
+    public Erosion? ErosionFor(ServerConfig cfg) =>
+        Erosion.ForGame(GameDir, Path.Combine(cfg.ProfileDir, "Saves", "Multiplayer", cfg.Name, "erosion.ini"));
+
     private readonly Dictionary<string, MapPyramid?> _pyramids = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The world picture for a server's maps; opened once and kept.</summary>

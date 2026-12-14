@@ -53,8 +53,8 @@ public sealed class IsoScene
     ];
 
     /// <summary>
-    /// Old maps place vegetation_trees_* and jumbo_tree_01_* tiles; the game's erosion replaces each with a random grown tree
-    /// on the first load (NatureTrees.replaceExistingObject). The picture does the same, picking the tree from the square's coordinates.
+    /// Old maps place vegetation_trees_* and jumbo_tree_01_* tiles that the game's erosion replaces on the first load.
+    /// Without the game's erosion tables (see <see cref="Erosion"/>) the picture still puts some grown tree there.
     /// </summary>
     private static PackSprite? Tree(TexturePacks packs, string name, int x, int y)
     {
@@ -71,7 +71,7 @@ public sealed class IsoScene
     }
 
     public static IsoScene Build(MapLots lots, TexturePacks packs, int x, int y, int w, int h, int zMin = 0, int zMax = 0,
-        double? scale = null, IEnumerable<MapMark>? marks = null)
+        double? scale = null, IEnumerable<MapMark>? marks = null, Erosion? erosion = null)
     {
         if (w < 1 || h < 1 || w > MaxSide || h > MaxSide) throw new ArgumentOutOfRangeException(nameof(w), $"area must be 1..{MaxSide} squares a side");
         if (zMax < zMin) (zMin, zMax) = (zMax, zMin);
@@ -87,7 +87,7 @@ public sealed class IsoScene
         };
 
         // Squares: (z, x, y) -> tile names, from every cell the area touches.
-        var squares = new List<(int Z, int X, int Y, string[] Tiles)>();
+        var squares = new List<(int Z, int X, int Y, IReadOnlyList<string> Tiles)>();
         const int C = LotHeader.CellSize;
         for (var cx = Math.DivRem(x, C, out _) - (x < 0 ? 1 : 0); cx * C < x + w; cx++)
             for (var cy = Math.DivRem(y, C, out _) - (y < 0 ? 1 : 0); cy * C < y + h; cy++)
@@ -100,7 +100,11 @@ public sealed class IsoScene
                     for (var wx = Math.Max(x, cx * C); wx < Math.Min(x + w, (cx + 1) * C); wx++)
                         for (var wy = Math.Max(y, cy * C); wy < Math.Min(y + h, (cy + 1) * C); wy++)
                             if (cell.Square(wx - cx * C, wy - cy * C, z) is { } t)
-                                squares.Add((z, wx, wy, t.Select(i => (uint)i < (uint)names.Count ? names[i] : "").ToArray()));
+                            {
+                                IReadOnlyList<string> tiles = t.Select(i => (uint)i < (uint)names.Count ? names[i] : "").ToArray();
+                                if (erosion is not null) tiles = erosion.Apply(tiles, wx, wy, !cell.InRoom(wx - cx * C, wy - cy * C, z));
+                                squares.Add((z, wx, wy, tiles));
+                            }
             }
         squares.Sort((a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : (a.X + a.Y) != (b.X + b.Y) ? (a.X + a.Y).CompareTo(b.X + b.Y) : a.X.CompareTo(b.X));
         scene.Squares = squares.Count;
@@ -111,7 +115,7 @@ public sealed class IsoScene
             foreach (var name in tiles)
             {
                 if (name.Length == 0) continue;
-                var sp = packs.Sprite(name) ?? Tree(packs, name, wx, wy);
+                var sp = packs.Sprite(name) ?? (erosion is null ? Tree(packs, name, wx, wy) : null);
                 if (sp is null) { scene.Missing[name] = scene.Missing.GetValueOrDefault(name) + 1; continue; }
                 // 1x sprites in a mod's pack (64x128 frames) are drawn at twice their size.
                 var k = sp.FrameW == 64 && sp.FrameH == 128 ? 2 * s : s;

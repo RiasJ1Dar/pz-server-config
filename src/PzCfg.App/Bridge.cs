@@ -252,6 +252,7 @@ public sealed class Bridge
             if (!ReferenceEquals(lots, _lots)) { _lotTiles.Clear(); _packs = null; }
             _lots = lots;
             _packFiles = TexturePacks.FilesFor(_ws.GameDir, _ws.ModsFor(cfg));
+            _erosionIni = Path.Combine(cfg.ProfileDir, "Saves", "Multiplayer", cfg.Name, "erosion.ini");
         }
         var node = ToNode(SpawnApi.State(_ws, cfg, _lang));
         if (node is JsonObject o)
@@ -268,6 +269,7 @@ public sealed class Bridge
     private MapLots? _lots;
     private List<string>? _packFiles;
     private TexturePacks? _packs;
+    private string? _erosionIni;
     private readonly Dictionary<(string, int, int), byte[]?> _lotTiles = [];
 
     /// <summary>A cell of the detailed top-down map (served as https://pzcfg.app/lots/&lt;style&gt;/&lt;cx&gt;/&lt;cy&gt;.png).</summary>
@@ -299,8 +301,10 @@ public sealed class Bridge
     {
         MapLots? lots;
         TexturePacks? packs;
+        string? erosionIni;
         lock (_lotTiles)
         {
+            erosionIni = _erosionIni;
             lots = _lots;
             if (lots is null || _packFiles is null) return null;
             packs = _packs ??= new TexturePacks(_packFiles);
@@ -312,7 +316,7 @@ public sealed class Bridge
             Math.Max(1, m["w"]?.GetValue<int>() ?? 1), Math.Max(1, m["h"]?.GetValue<int>() ?? 1), m["z"]?.GetValue<int>() ?? 0)).ToList();
         var w = Math.Clamp(I("w", 100), 1, IsoScene.MaxSide);
         var h = Math.Clamp(I("h", 100), 1, IsoScene.MaxSide);
-        var scene = IsoScene.Build(lots, packs, I("x", 0), I("y", 0), w, h, I("z0", 0), I("z1", 0), null, marks);
+        var scene = IsoScene.Build(lots, packs, I("x", 0), I("y", 0), w, h, I("z0", 0), I("z1", 0), null, marks, Erosion.ForGame(_ws.GameDir, erosionIni));
         return IsoPicture.Render(scene, q["title"]?.GetValue<string>());
     }
 

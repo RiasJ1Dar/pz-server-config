@@ -293,8 +293,13 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 .map-legend i { display: inline-block; width: 14px; height: 10px; margin-right: 7px; border: 1px solid rgba(0,0,0,.6); vertical-align: -1px; }
 .tiles img.lot { z-index: 300; }
 .iso-box { max-height: 70vh; overflow: auto; border-radius: var(--r-sm); background: #181a1e; text-align: center; }
-.iso-box img { max-width: 100%; display: block; margin: 0 auto; cursor: zoom-in; }
-.iso-box.full img { max-width: none; cursor: zoom-out; }
+.iso-pic { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
+.iso-pic img { width: 100%; display: block; cursor: zoom-in; }
+.iso-box.full .iso-pic { max-width: none; }
+.iso-box.full .iso-pic img { width: auto; cursor: zoom-out; }
+.iso-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid #000; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+.iso-label { position: absolute; transform: translate(-50%, calc(-100% - 9px)); font: 600 13px/1.2 "Segoe UI", sans-serif; white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
 .iso-box .muted { padding: 40px 12px; }
 .iso-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .coords {

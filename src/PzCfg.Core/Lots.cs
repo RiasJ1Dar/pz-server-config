@@ -66,6 +66,7 @@ public sealed class LotHeader
 public sealed class LotCell
 {
     private readonly int[]?[][] _levels; // [z - ZMin][x + y * 256] -> tile indexes, bottom to top
+    private readonly bool[][] _inRoom;   // [z - ZMin][x + y * 256]
     public LotHeader Header { get; }
     public int ZMin { get; }
     public int ZMax { get; }
@@ -76,12 +77,21 @@ public sealed class LotCell
         ZMin = zMin;
         ZMax = zMax;
         _levels = new int[]?[zMax - zMin + 1][];
-        for (var i = 0; i < _levels.Length; i++) _levels[i] = new int[]?[LotHeader.CellSize * LotHeader.CellSize];
+        _inRoom = new bool[_levels.Length][];
+        for (var i = 0; i < _levels.Length; i++)
+        {
+            _levels[i] = new int[]?[LotHeader.CellSize * LotHeader.CellSize];
+            _inRoom[i] = new bool[LotHeader.CellSize * LotHeader.CellSize];
+        }
     }
 
     /// <summary>Tile indexes of a square (cell coordinates), bottom to top; null when it is empty or the level was not read.</summary>
     public int[]? Square(int x, int y, int z) =>
         z < ZMin || z > ZMax || (uint)x >= LotHeader.CellSize || (uint)y >= LotHeader.CellSize ? null : _levels[z - ZMin][x + y * LotHeader.CellSize];
+
+    /// <summary>Whether a square (cell coordinates) belongs to a room; squares outside rooms are exterior.</summary>
+    public bool InRoom(int x, int y, int z) =>
+        z >= ZMin && z <= ZMax && (uint)x < LotHeader.CellSize && (uint)y < LotHeader.CellSize && _inRoom[z - ZMin][x + y * LotHeader.CellSize];
 
     /// <summary>Reads the levels zMin..zMax (clipped to the header's) of every chunk.</summary>
     public static LotCell Read(string path, LotHeader header, int zMin, int zMax) => Parse(File.ReadAllBytes(path), header, zMin, zMax);
@@ -113,10 +123,13 @@ public sealed class LotCell
                                 if (skip > 0) { skip--; continue; }
                             }
                             if (count <= 1) continue;
-                            r.Int(); // room
+                            var room = r.Int();
                             var tiles = new int[count - 1];
                             for (var t = 0; t < tiles.Length; t++) tiles[t] = r.Int();
-                            if (z >= cell.ZMin) cell._levels[z - cell.ZMin][cx * k + x + (cy * k + y) * LotHeader.CellSize] = tiles;
+                            if (z < cell.ZMin) continue;
+                            var at = cx * k + x + (cy * k + y) * LotHeader.CellSize;
+                            cell._levels[z - cell.ZMin][at] = tiles;
+                            cell._inRoom[z - cell.ZMin][at] = room >= 0;
                         }
             }
         return cell;
