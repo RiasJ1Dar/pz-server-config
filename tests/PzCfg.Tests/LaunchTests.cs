@@ -41,6 +41,31 @@ public class LaunchTests
     }
 
     [Fact]
+    public void RealPathResolvesJunctionsInTheServerFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "pzcfg-real-" + Guid.NewGuid().ToString("N"));
+        var real = Directory.CreateDirectory(Path.Combine(root, "real", "pzds")).FullName;
+        var link = Path.Combine(root, "servers");
+        try
+        {
+            // A junction like D:\Modding\Zomboid\servers -> E:\...; the server refuses to start through it.
+            Directory.CreateSymbolicLink(link, Path.Combine(root, "real"));
+        }
+        catch (IOException) { Directory.Delete(root, true); return; }
+        catch (UnauthorizedAccessException) { Directory.Delete(root, true); return; }
+        try
+        {
+            Assert.Equal(real, DedicatedServer.RealPath(Path.Combine(link, "pzds")));
+            Assert.Equal(real, DedicatedServer.RealPath(real));
+        }
+        finally
+        {
+            Directory.Delete(link);
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void SyncCopiesWorkshopModsButNotTheUsersOwn()
     {
         var root = Path.Combine(Path.GetTempPath(), "pzcfg-launch-" + Guid.NewGuid().ToString("N"));

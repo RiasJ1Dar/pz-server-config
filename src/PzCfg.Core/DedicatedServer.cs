@@ -36,6 +36,31 @@ public static class DedicatedServer
         File.Exists(Path.Combine(dir, "java", "projectzomboid.jar")) &&
         File.Exists(Path.Combine(dir, "jre64", "bin", "java.exe"));
 
+    /// <summary>
+    /// The folder with every junction or symbolic link in it resolved. The server checks that its own files lie
+    /// under its folder and stops with "Invalid prefix found" when it is started through a link to another drive.
+    /// </summary>
+    public static string RealPath(string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir)) return dir;
+        var full = Path.GetFullPath(dir);
+        var root = Path.GetPathRoot(full)!;
+        var cur = root;
+        foreach (var part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            cur = Path.Combine(cur, part);
+            try
+            {
+                var info = new DirectoryInfo(cur);
+                if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(true) is { } target)
+                    cur = target.FullName;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return cur;
+    }
+
     /// <summary>The dedicated server in a Steam library, or null.</summary>
     public static string? FindInstall()
     {
@@ -231,6 +256,8 @@ public static class DedicatedServer
     /// </summary>
     public static string StartScript(string appExe, string profile, string server, LaunchOptions o)
     {
+        profile = RealPath(profile);
+        o = o with { InstallDir = RealPath(o.InstallDir) };
         var nl = "\r\n";
         var java = Path.Combine(o.InstallDir, "jre64", "bin", "java.exe");
         var sb = new System.Text.StringBuilder();

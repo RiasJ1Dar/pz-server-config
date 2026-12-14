@@ -11,7 +11,7 @@ public static class Launcher
     /// <summary>What a start uses: the app's settings, with anything given explicitly put first.</summary>
     public static LaunchOptions Options(Settings s, string? install = null, string? steamCmd = null, bool? updateMods = null,
         bool? steam = null, int? memoryGb = null) => new(
-        InstallDir: install ?? s.ServerInstall ?? DedicatedServer.FindInstall() ?? "",
+        InstallDir: (install ?? s.ServerInstall ?? DedicatedServer.FindInstall()) is { Length: > 0 } dir ? DedicatedServer.RealPath(dir) : "",
         SteamCmd: DedicatedServer.FindSteamCmd(steamCmd ?? s.SteamCmd),
         UpdateMods: updateMods ?? s.UpdateMods ?? true,
         Steam: steam ?? s.SteamMode ?? true,
