@@ -90,9 +90,9 @@ window.ConsoleView = (() => {
     main.append(panel(t('rcOnline', ready ? players.length : '—'),
       ready ? el('div', { class: 'row' }, reason) : null,
       ready && players.length ? el('table', { class: 'list' }, el('tbody', {}, ...players.map(name => el('tr', {},
-        el('td', {}, el('b', { text: name })),
+        el('td', {}, el('b', { text: name }), s.host === name ? el('span', { class: 'badge', text: ' ' + t('rcHost'), title: t('rcHostHint') }) : null),
         el('td', { class: 'actions' }, el('button', {
-          class: 'btn sm danger', type: 'button', disabled: C.busy,
+          class: 'btn sm danger', type: 'button', disabled: C.busy || s.host === name, title: s.host === name ? t('rcHostHint') : null,
           onclick: () => { if (confirm(t('rcKickConfirm', name))) run('kick', { user: name, text: C.reason }, t('rcKicked', name)); },
         }, icon('x'), el('span', { text: t('rcKick') }))))))) : el('p', { class: 'hint', text: ready ? t('rcNobody') : t('rcNeedServer') })));
 

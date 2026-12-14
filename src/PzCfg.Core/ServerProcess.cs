@@ -6,9 +6,23 @@ namespace PzCfg.Core;
 public static class ServerProcess
 {
     /// <summary>Process ids of java servers (zombie.network.GameServer) for this profile folder and server name.</summary>
-    public static IReadOnlyList<int> Find(string profileDir, string server)
+    public static IReadOnlyList<int> Find(string profileDir, string server) => Scan(profileDir, server).Select(x => x.Pid).ToList();
+
+    /// <summary>The player hosting the server from the game (Host): CoopMaster starts it with -coop -adminusername &lt;name&gt;; null for a dedicated server.</summary>
+    public static string? HostPlayer(string profileDir, string server) =>
+        Scan(profileDir, server).Select(x => HostOf(x.Cmd)).FirstOrDefault(h => h is not null);
+
+    public static string? HostOf(string cmd)
     {
-        var found = new List<int>();
+        var args = Split(cmd);
+        if (!args.Contains("-coop")) return null;
+        var i = args.IndexOf("-adminusername");
+        return i >= 0 && i + 1 < args.Count ? args[i + 1] : null;
+    }
+
+    private static List<(int Pid, string Cmd)> Scan(string profileDir, string server)
+    {
+        var found = new List<(int, string)>();
         try
         {
             using var q = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'java.exe' OR Name = 'javaw.exe'");
@@ -17,7 +31,7 @@ public static class ServerProcess
                 using (o)
                 {
                     if (o["CommandLine"] is string cmd && Matches(cmd, profileDir, server))
-                        found.Add(Convert.ToInt32(o["ProcessId"], System.Globalization.CultureInfo.InvariantCulture));
+                        found.Add((Convert.ToInt32(o["ProcessId"], System.Globalization.CultureInfo.InvariantCulture), cmd));
                 }
             }
         }

@@ -449,11 +449,13 @@ public sealed class Bridge
         var cfg = OpenLocked(p["server"]!.GetValue<string>());
         var (port, pwd) = RconApi.Settings(cfg);
         var running = await Task.Run(() => ServerProcess.Find(cfg.ProfileDir, cfg.Name));
+        var host = running.Count > 0 ? await Task.Run(() => ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name)) : null;
         var res = new JsonObject
         {
             ["port"] = port,
             ["hasPassword"] = pwd.Length > 0,
             ["running"] = running.Count > 0,
+            ["host"] = host,
         };
         if (running.Count > 0 && pwd.Length > 0 && port > 0)
         {
@@ -481,6 +483,7 @@ public sealed class Bridge
                 ? (p["command"]?.GetValue<string>() ?? "").Trim().TrimStart('/')
                 : RconApi.Command(action, p["user"]?.GetValue<string>(), p["text"]?.GetValue<string>());
             if (command.Length == 0) throw new RconException("rcon.empty");
+            await Task.Run(() => RconApi.CheckAction(cfg, action, p["user"]?.GetValue<string>()));
             var reply = Translations.Clean(await RconApi.RunAsync(cfg, command));
             var refused = RconApi.ReplyError(action, reply);
             return new JsonObject { ["command"] = command, ["reply"] = reply, ["error"] = refused is null ? null : Texts.Error(new ValueError(refused, p["user"]?.GetValue<string>() ?? "")) };

@@ -330,7 +330,9 @@
     "rcCommandHint": "Any admin command without \"/\", as in the game chat: players, servermsg \"text\", kickuser \"name\", setaccesslevel \"name\" moderator, additem, teleport… The help command lists them.",
     "rcCommandAdvanced": "Any command is available in the advanced mode (the switch on the Settings tab).",
     "rcRun": "Run",
-    "rcLog": "Log"
+    "rcLog": "Log",
+    "rcHost": "host",
+    "rcHostHint": "This player started the server with Host in their game. They cannot be kicked: they would lose their own game."
   },
   "err": {
     "boolean": "Must be true or false",
@@ -385,7 +387,8 @@
     "rcon.empty": "The command or text is empty.",
     "rcon.unknownAction": "Unknown action: {0}",
     "rcon.cantKick": "{0} cannot be kicked: their role has the \"can't be kicked\" capability (admin has it). Change the role on the Players tab or with setaccesslevel.",
-    "rcon.notOnline": "{0} is not on the server now."
+    "rcon.notOnline": "{0} is not on the server now.",
+    "rcon.kickHost": "{0} hosts this server (started it with Host in the game). Kicking them would cut them off their own game, so the program does not do it."
   },
   "sections": {
     "_mods": "Mods and map",

@@ -147,6 +147,14 @@ public static class RconApi
         return cfg.Apply(schema, changes);
     }
 
+    /// <summary>Refuses to kick the player who hosts the server from the game: that would cut the host off their own game.</summary>
+    public static void CheckAction(ServerConfig cfg, string action, string? user)
+    {
+        if (action == "kick" && user is not null
+            && ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name) is { } host && string.Equals(host, user.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new RconException("rcon.kickHost", host);
+    }
+
     public static Task<string> RunAsync(ServerConfig cfg, string command, CancellationToken ct = default)
     {
         var (port, pwd) = Settings(cfg);

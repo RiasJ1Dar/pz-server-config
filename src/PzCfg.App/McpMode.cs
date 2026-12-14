@@ -635,11 +635,11 @@ public sealed class PzTools(McpContext ctx)
     }
 
     [McpServerTool(Name = "online_players", ReadOnly = true, Idempotent = true)]
-    [Description("Who is on the running server now (RCON \"players\"). The server must run with an RCON password (enable_rcon).")]
+    [Description("Who is on the running server now (RCON \"players\"); host is the player hosting it from the game (Host), who cannot be kicked here. The server must run with an RCON password (enable_rcon).")]
     public Task<string> OnlinePlayers(
         [Description("Server name; default: the first server")] string? server = null,
         [Description("Language of error messages: uk or en")] string? lang = null) =>
-        RconRun(server, lang, async cfg => new { players = await RconApi.PlayersAsync(cfg) });
+        RconRun(server, lang, async cfg => new { players = await RconApi.PlayersAsync(cfg), host = ServerProcess.HostPlayer(cfg.ProfileDir, cfg.Name) });
 
     [McpServerTool(Name = "rcon", Destructive = true)]
     [Description("Acts on the running server through RCON: message (text to everyone), kick (user, optional text = reason), save (the world), quit (save and stop the server), or raw (command = any admin command without the slash, e.g. help, setaccesslevel \"name\" moderator). Returns the server's reply.")]
@@ -654,6 +654,7 @@ public sealed class PzTools(McpContext ctx)
         {
             var cmd = action == "raw" ? (command ?? "").Trim().TrimStart('/') : RconApi.Command(action, user, text);
             if (cmd.Length == 0) throw new RconException("rcon.empty");
+            RconApi.CheckAction(cfg, action, user);
             var reply = Translations.Clean(await RconApi.RunAsync(cfg, cmd));
             var refused = RconApi.ReplyError(action, reply);
             return new { ok = refused is null, command = cmd, reply, error = refused is null ? null : AppTexts.Load(Lang(lang)).Error(new ValueError(refused, user ?? "")) };

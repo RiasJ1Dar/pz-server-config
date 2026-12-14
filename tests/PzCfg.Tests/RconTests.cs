@@ -142,6 +142,15 @@ public sealed class RconTests
     }
 
     [Fact]
+    public void HostPlayerComesFromTheCoopServerArguments()
+    {
+        Assert.Equal("pzcfghost", ServerProcess.HostOf(
+            "java.exe -Xmx4g zombie.network.GameServer -coop -servername servertest -adminusername pzcfghost -adminpassword x -cachedir=D:\\p"));
+        Assert.Equal("Bob Smith", ServerProcess.HostOf("java zombie.network.GameServer -coop -adminusername \"Bob Smith\""));
+        Assert.Null(ServerProcess.HostOf("java zombie.network.GameServer -servername servertest -adminusername admin"));
+    }
+
+    [Fact]
     public void RefusedKickIsAnErrorThoughTheCommandRan()
     {
         Assert.Equal("rcon.cantKick", RconApi.ReplyError("kick", "This user can't be kicked."));
