@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using PzCfg.Core;
 
@@ -37,7 +38,8 @@ public static class McpMode
                     "start_server writes a start script (it updates the mods first) and starts the server in its own console window. " +
                     "Mods' own settings (media\\sandbox-options.txt) are options too: list_sections shows them with kind \"mods\". " +
                     "Players, roles and bans (the server's database, only while it is stopped): get_players, edit_player, save_role, delete_role, set_default_role, ban. " +
-                    "A running server (dedicated or Host in the game) through RCON: enable_rcon, online_players, rcon (message, kick, save, quit or any admin command).";
+                    "A running server (dedicated or Host in the game) through RCON: enable_rcon, online_players, rcon (message, kick, save, quit or any admin command). " +
+                    "Pictures of the server's world: map_picture (top-down, buildings by type) and place_view (isometric, as the game draws it), both with marks and spawn points.";
             })
             .WithStdioServerTransport()
             .WithTools<PzTools>();
@@ -79,6 +81,16 @@ public sealed record SpawnRegionEntry(
     [property: Description("Region name shown to players")] string Name,
     [property: Description("A map's points file, e.g. media/maps/Muldraugh, KY/spawnpoints.lua (see available in get_spawns)")] string? File = null,
     [property: Description("A points file in the profile's Server folder, e.g. servertest_spawnpoints.lua; its points are kept")] string? ServerFile = null);
+
+/// <summary>A mark for the map pictures.</summary>
+public sealed record MarkInput(
+    [property: Description("World square X")] int X,
+    [property: Description("World square Y")] int Y,
+    [property: Description("Text next to the mark")] string? Label = null,
+    [property: Description("CSS colour, e.g. #22c55e; default yellow")] string? Color = null,
+    [property: Description("Width in squares: 1 = a point, more = a rectangle")] int W = 1,
+    [property: Description("Height in squares")] int H = 1,
+    [property: Description("Level (isometric picture)")] int Z = 0);
 
 /// <summary>One change for set_options.</summary>
 public sealed record OptionInput(
@@ -632,6 +644,94 @@ public sealed class PzTools(McpContext ctx)
             var (port, _) = RconApi.Settings(cfg);
             return Json(new { ok = r.Ok, backup = r.BackupDir, port, running = ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0, note = "Takes effect on the next server start." });
         }
+    }
+
+    private static List<MapMark> Marks(IEnumerable<MarkInput>? marks) =>
+        (marks ?? []).Select(m => new MapMark(m.X, m.Y, m.Label, string.IsNullOrWhiteSpace(m.Color) ? "#ffd84a" : m.Color!, Math.Max(1, m.W), Math.Max(1, m.H), m.Z)).ToList();
+
+    private static string PictureFile(string? path, string name)
+    {
+        var file = string.IsNullOrWhiteSpace(path) ? Path.Combine(Path.GetTempPath(), "PzServerConfig", name) : Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return file;
+    }
+
+    private static CallToolResult Picture(byte[] png, string file, object info)
+    {
+        File.WriteAllBytes(file, png);
+        return new CallToolResult
+        {
+            Content = [new TextContentBlock { Text = Json(info) }, ImageContentBlock.FromBytes(png, "image/png")],
+        };
+    }
+
+    [McpServerTool(Name = "map_picture", ReadOnly = true, Idempotent = true)]
+    [Description("A top-down picture of a world area drawn from the server's map files (Map= and its mods' maps): ground, roads, water, trees and buildings; style \"types\" colours buildings by purpose (homes, shops, police...) with a legend. Marks are labelled points or rectangles; spawns=true adds the server's spawn points in the area. Up to 2048 squares a side. Returns the picture and the PNG file it was saved to.")]
+    public CallToolResult MapPictureTool(
+        [Description("World square X of the area's left edge")] int x,
+        [Description("World square Y of the area's top edge")] int y,
+        [Description("Width in squares (1..2048)")] int width = 512,
+        [Description("Height in squares (1..2048)")] int height = 512,
+        [Description("plain (default) or types")] string? style = null,
+        [Description("Points or rectangles to draw")] MarkInput[]? marks = null,
+        [Description("Also draw the server's spawn points in the area")] bool spawns = false,
+        [Description("Title in the corner")] string? title = null,
+        [Description("PNG file to write; default a file in the temp folder")] string? path = null,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of the legend: uk or en")] string? lang = null)
+    {
+        if (width is < 1 or > 2048 || height is < 1 or > 2048) throw new McpException("width and height must be 1..2048");
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var lots = ctx.Workspace.LotsFor(cfg);
+            if (lots.Folders.Count == 0) throw new McpException("No map files found: is the game folder known?");
+            var types = string.Equals(style, LotMap.ByType, StringComparison.OrdinalIgnoreCase);
+            var px = LotMap.Area(lots, x, y, width, height, types ? LotMap.ByType : LotMap.Plain);
+            var all = Marks(marks);
+            if (spawns) all.AddRange(MapView.SpawnMarks(ctx.Workspace, cfg, x, y, width, height));
+            var png = MapPicture.Render(px, x, y, width, height, all, title, types ? MapView.Legend(Lang(lang)) : null);
+            var file = PictureFile(path, $"map_{x}_{y}_{width}x{height}.png");
+            return Picture(png, file, new { file, area = new[] { x, y, width, height }, scale = MapPicture.ScaleFor(width, height), marks = all.Count, maps = lots.Folders });
+        }
+    }
+
+    [McpServerTool(Name = "place_view", ReadOnly = true, Idempotent = true)]
+    [Description("An isometric picture of a world area as the game draws it: squares from the server's map files, sprites from the game's and the mods' texture packs. Levels zMin..zMax: 0..0 shows ground floors with their interiors (no roofs), 0..7 also upper floors and roofs. Up to 200 squares a side; the first picture of an area takes a few seconds. Marks are labelled points or rectangles; spawns=true adds the server's spawn points.")]
+    public CallToolResult PlaceView(
+        [Description("World square X of the area's left corner")] int x,
+        [Description("World square Y of the area's top corner")] int y,
+        [Description("Width in squares (1..200)")] int width = 100,
+        [Description("Height in squares (1..200)")] int height = 100,
+        [Description("Lowest level drawn (basements are negative)")] int zMin = 0,
+        [Description("Highest level drawn")] int zMax = 0,
+        [Description("Points or rectangles to draw")] MarkInput[]? marks = null,
+        [Description("Also draw the server's spawn points in the area")] bool spawns = false,
+        [Description("Title in the corner")] string? title = null,
+        [Description("PNG file to write; default a file in the temp folder")] string? path = null,
+        [Description("Server name; default: the first server")] string? server = null)
+    {
+        if (width is < 1 or > IsoScene.MaxSide || height is < 1 or > IsoScene.MaxSide) throw new McpException($"width and height must be 1..{IsoScene.MaxSide}");
+        IsoScene scene;
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var lots = ctx.Workspace.LotsFor(cfg);
+            if (lots.Folders.Count == 0) throw new McpException("No map files found: is the game folder known?");
+            var packs = ctx.Workspace.PacksFor(cfg);
+            if (packs.SpriteCount == 0) throw new McpException("No texture packs found in the game folder");
+            var all = Marks(marks);
+            if (spawns) all.AddRange(MapView.SpawnMarks(ctx.Workspace, cfg, x, y, width, height));
+            scene = IsoScene.Build(lots, packs, x, y, width, height, zMin, zMax, null, all);
+        }
+        var png = IsoPicture.Render(scene, title);
+        var file = PictureFile(path, $"place_{x}_{y}_{width}x{height}_z{scene.ZMin}-{scene.ZMax}.png");
+        return Picture(png, file, new
+        {
+            file, area = new[] { x, y, width, height }, levels = new[] { scene.ZMin, scene.ZMax }, size = new[] { scene.Width, scene.Height },
+            scale = Math.Round(scene.Scale, 4), squares = scene.Squares, sprites = scene.Draws.Count,
+            missing = scene.Missing.OrderByDescending(kv => kv.Value).Take(20).ToDictionary(),
+        });
     }
 
     [McpServerTool(Name = "online_players", ReadOnly = true, Idempotent = true)]

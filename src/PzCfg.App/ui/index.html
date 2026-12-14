@@ -24,6 +24,8 @@
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
@@ -99,6 +101,12 @@
             <button class="btn icon" id="zoomFit"><svg><use href="#i-fit"/></svg></button>
           </div>
         </div>
+        <div class="map-layers" id="mapLayers">
+          <button class="btn sm" id="mapDetail" type="button"><svg class="i"><use href="#i-layers"/></svg><span data-t="mapDetail"></span></button>
+          <button class="btn sm" id="mapTypes" type="button"><span data-t="mapTypes"></span></button>
+          <button class="btn sm" id="mapIso" type="button"><svg class="i"><use href="#i-cube"/></svg><span data-t="mapIso"></span></button>
+        </div>
+        <div id="mapLegend" class="map-legend" hidden></div>
         <div id="mapNote" class="map-note" hidden></div>
       </div>
     </section>

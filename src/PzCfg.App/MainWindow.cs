@@ -62,7 +62,10 @@ public sealed class MainWindow : Window
         core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) =>
         {
-            if (new Uri(e.Request.Uri).AbsolutePath.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
+            var path = new Uri(e.Request.Uri).AbsolutePath;
+            if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
+            else if (path.StartsWith("/lots/", StringComparison.Ordinal)) ServeLots(core, e);
+            else if (path == "/iso.png") ServeIso(core, e);
             else Serve(core, e);
         };
         core.NavigationStarting += (_, e) =>
@@ -120,6 +123,39 @@ public sealed class MainWindow : Window
             ? core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
             : core.Environment.CreateWebResourceResponse(new MemoryStream(png), 200, "OK", "Content-Type: image/png\nCache-Control: max-age=86400");
     }
+
+    /// <summary>/lots/&lt;style&gt;/&lt;cx&gt;/&lt;cy&gt;.png → a cell of the detailed map, drawn off the UI thread.</summary>
+    private async void ServeLots(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        using var deferral = e.GetDeferral();
+        var parts = new Uri(e.Request.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        byte[]? png = null;
+        if (parts.Length == 4 && int.TryParse(parts[2], out var cx) && int.TryParse(Path.GetFileNameWithoutExtension(parts[3]), out var cy))
+        {
+            try { png = await Task.Run(() => _bridge.LotTile(parts[1], cx, cy)); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { png = null; }
+        }
+        Respond(core, e, png, "max-age=3600");
+    }
+
+    /// <summary>/iso.png?q=… → the isometric picture of an area.</summary>
+    private async void ServeIso(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        using var deferral = e.GetDeferral();
+        byte[]? png = null;
+        var q = System.Web.HttpUtility.ParseQueryString(new Uri(e.Request.Uri).Query)["q"];
+        if (q is not null)
+        {
+            try { png = await Task.Run(() => _bridge.IsoPng(q)); }
+            catch (Exception ex) { Debug.WriteLine(ex); png = null; }
+        }
+        Respond(core, e, png, "no-store");
+    }
+
+    private static void Respond(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, byte[]? png, string cache) =>
+        e.Response = png is null
+            ? core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
+            : core.Environment.CreateWebResourceResponse(new MemoryStream(png), 200, "OK", $"Content-Type: image/png\nCache-Control: {cache}");
 
     private static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {

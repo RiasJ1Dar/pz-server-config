@@ -226,7 +226,7 @@ public sealed class Workspace
     /// <summary>The player's own profile (mods enabled in the game's main menu live there); only read.</summary>
     public string PlayerProfileDir { get; set; } = GameLocator.DefaultProfileDir;
     /// <summary>The dedicated server used for starting; its own Workshop downloads count as installed mods.</summary>
-    public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); _schemas.Clear(); } }
+    public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); _schemas.Clear(); ClearMaps(); } }
     public string? GameDir { get; }
     public Schema Schema { get; }
     public Version GameVersion { get; }
@@ -246,6 +246,7 @@ public sealed class Workspace
         _translations.Clear();
         _mods.Clear();
         _schemas.Clear();
+        ClearMaps();
         _allMods = null;
     }
 
@@ -274,7 +275,7 @@ public sealed class Workspace
                 ServerInstallDir is null ? null : [DedicatedServer.WorkshopContentDir(ServerInstallDir)]);
         }
         catch (IOException) { _allMods = []; }
-        if (refresh) { _mods.Clear(); _schemas.Clear(); }
+        if (refresh) { _mods.Clear(); _schemas.Clear(); ClearMaps(); }
         return _allMods;
     }
 
@@ -297,6 +298,37 @@ public sealed class Workspace
         }
         _mods[modList] = mods;
         return mods;
+    }
+
+    private readonly Dictionary<string, MapLots> _lots = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TexturePacks> _packs = new(StringComparer.OrdinalIgnoreCase);
+
+    private void ClearMaps()
+    {
+        lock (_lots) _lots.Clear();
+        lock (_packs) _packs.Clear();
+    }
+
+    /// <summary>The compiled map cells of a server's maps (Map= and its mods), kept per Map= and Mods=.</summary>
+    public MapLots LotsFor(ServerConfig cfg)
+    {
+        var key = (cfg.Ini.Get("Map") ?? "") + "|" + (cfg.Ini.Get("Mods") ?? "");
+        lock (_lots)
+        {
+            if (_lots.TryGetValue(key, out var l)) return l;
+            return _lots[key] = new MapLots(GameDir, ModsFor(cfg), cfg.Ini.Get("Map"));
+        }
+    }
+
+    /// <summary>The game's tile packs plus the packs of the server's mods, kept per Mods=.</summary>
+    public TexturePacks PacksFor(ServerConfig cfg)
+    {
+        var key = cfg.Ini.Get("Mods") ?? "";
+        lock (_packs)
+        {
+            if (_packs.TryGetValue(key, out var p)) return p;
+            return _packs[key] = new TexturePacks(TexturePacks.FilesFor(GameDir, ModsFor(cfg)));
+        }
     }
 
     private readonly Dictionary<string, MapPyramid?> _pyramids = new(StringComparer.OrdinalIgnoreCase);

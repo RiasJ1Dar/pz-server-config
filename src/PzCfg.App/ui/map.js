@@ -12,7 +12,9 @@
     server: null, stale: true, state: null, regions: [], original: null,
     sel: -1, prof: '', editProf: 'unemployed', adding: false, selPt: null, hidden: new Set(),
     view: null, tiles: new Map(), drag: null, hover: null,
+    detail: localStorage.getItem('mapDetail') !== '0', types: localStorage.getItem('mapTypes') === '1',
   };
+  const DETAIL = 0.35; // screen pixels per square from which the detailed map (and region labels) is shown
 
   // ---------- helpers ----------
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -48,6 +50,7 @@
     dirty(false);
     clearTiles();
     renderSide();
+    layerButtons();
     if (!M.view) fit(); else draw();
   }
 
@@ -113,11 +116,60 @@
   function drawTiles() {
     const info = M.state?.map;
     const box = $('tiles');
-    if (!info || !M.view) { box.replaceChildren(); M.tiles.clear(); return; }
+    if ((!info && !M.state?.lots) || !M.view) { box.replaceChildren(); M.tiles.clear(); return; }
     const r = mapEl().getBoundingClientRect();
+    const want = new Set();
+    if (info) placePicture(info, r, box, want);
+    placeLots(r, box, want);
+    for (const [key, img] of M.tiles) if (!want.has(key)) { img.remove(); M.tiles.delete(key); }
+    renderLegend();
+  }
+
+  function detailOn() { return !!(M.state?.lots && M.detail && M.view && M.view.scale >= DETAIL); }
+
+  // The detailed map: one 256x256 picture per map cell, drawn by the program from the map files.
+  function placeLots(r, box, want) {
+    if (!detailOn()) return;
+    const style = M.types ? 'types' : 'plain';
+    const [wx0, wy0] = toWorld(0, 0);
+    const [wx1, wy1] = toWorld(r.width, r.height);
+    const cx0 = Math.floor(wx0 / 256), cy0 = Math.floor(wy0 / 256), cx1 = Math.floor(wx1 / 256), cy1 = Math.floor(wy1 / 256);
+    if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 220) return;
+    const size = 256 * M.view.scale;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      if (cx < 0 || cy < 0) continue;
+      const key = `L/${style}/${cx}/${cy}`;
+      want.add(key);
+      let img = M.tiles.get(key);
+      if (!img) {
+        img = new Image();
+        img.alt = '';
+        img.className = 'lot';
+        img.decoding = 'async';
+        img.onerror = () => { img.style.visibility = 'hidden'; };
+        img.src = `lots/${style}/${cx}/${cy}.png`;
+        M.tiles.set(key, img);
+        box.append(img);
+      }
+      const [sx, sy] = toScreen(cx * 256, cy * 256);
+      img.style.transform = `translate(${sx}px, ${sy}px)`;
+      img.style.width = img.style.height = `${size + 0.6}px`;
+      img.style.imageRendering = M.view.scale >= 1.5 ? 'pixelated' : 'auto';
+    }
+  }
+
+  function renderLegend() {
+    const lg = $('mapLegend');
+    const on = detailOn() && M.types && M.state?.mapTypes?.length;
+    lg.hidden = !on;
+    if (!on || lg.dataset.lang === S.lang + M.state.server) return;
+    lg.dataset.lang = S.lang + M.state.server;
+    lg.replaceChildren(...M.state.mapTypes.map(x => el('div', {}, el('i', { style: `background:${x.color}` }), x.label)));
+  }
+
+  function placePicture(info, r, box, want) {
     const k = info.width / (info.bounds[2] - info.bounds[0]); // picture pixels per world square
     const s = M.view.scale / k;                               // screen pixels per picture pixel
-    const want = new Set();
     const place = (level) => {
       const f = 2 ** level;                    // picture pixels per tile pixel at this level
       const span = info.tile * f;               // picture pixels covered by one tile
@@ -154,7 +206,6 @@
     const best = Math.max(0, Math.min(top, Math.floor(-Math.log2(Math.max(s, 1e-6)))));
     place(top);                       // a coarse layer under everything, so there are no holes while tiles load
     if (best !== top) place(best);
-    for (const [key, img] of M.tiles) if (!want.has(key)) { img.remove(); M.tiles.delete(key); }
   }
 
   // ---------- points ----------
@@ -225,6 +276,7 @@
       }
     });
     g.globalAlpha = 1;
+    if (M.view.scale >= DETAIL) drawLabels(g, r, rad);
     // The selected own region: bigger squares, the selected point ringed.
     for (const p of editPoints()) {
       const [x, y] = toScreen(p.x, p.y);
@@ -255,6 +307,31 @@
     }
   }
 
+  // Each region's name next to its first point on screen; a label that would cover another is skipped.
+  function drawLabels(g, r, rad) {
+    const taken = [];
+    g.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    M.regions.forEach((reg, ri) => {
+      if (M.hidden.has(ri) || (M.sel >= 0 && M.sel !== ri)) return;
+      for (const p of regionPoints(reg, M.prof)) {
+        const [x, y] = toScreen(p.x, p.y);
+        if (x < 0 || y < 0 || x > r.width - 40 || y > r.height) continue;
+        const w = g.measureText(reg.name).width;
+        const box = [x + rad + 3, y - 8, w + 4, 16];
+        if (taken.some(b => b[0] < box[0] + box[2] && box[0] < b[0] + b[2] && b[1] < box[1] + box[3] && box[1] < b[1] + b[3])) continue;
+        taken.push(box);
+        g.lineWidth = 3.5;
+        g.strokeStyle = 'rgba(0,0,0,.85)';
+        g.strokeText(reg.name, box[0] + 2, y);
+        g.fillStyle = colorOf(ri);
+        g.fillText(reg.name, box[0] + 2, y);
+        break;
+      }
+    });
+  }
+
   function drawGrid(g, r) {
     // No picture: 256-square cells (the B42 cell size) as a faint grid.
     const step = 256 * M.view.scale;
@@ -282,7 +359,7 @@
   function renderNote() {
     const n = $('mapNote');
     const sp = parseSpawnPoint();
-    const msg = sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map ? t('noMapImage') : '');
+    const msg = sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map && !M.state.lots ? t('noMapImage') : '');
     n.textContent = msg;
     n.hidden = !msg;
   }
@@ -660,7 +737,96 @@
     $('zoomIn').addEventListener('click', () => zoomAt(1.6, m.clientWidth / 2, m.clientHeight / 2));
     $('zoomOut').addEventListener('click', () => zoomAt(1 / 1.6, m.clientWidth / 2, m.clientHeight / 2));
     $('zoomFit').addEventListener('click', () => fit());
+    $('mapDetail').addEventListener('click', () => {
+      M.detail = !M.detail;
+      localStorage.setItem('mapDetail', M.detail ? '1' : '0');
+      layerButtons();
+      if (M.detail && M.view && M.view.scale < DETAIL) toast(t('mapZoomIn'));
+      draw();
+    });
+    $('mapTypes').addEventListener('click', () => {
+      M.types = !M.types;
+      localStorage.setItem('mapTypes', M.types ? '1' : '0');
+      if (M.types && !M.detail) { M.detail = true; localStorage.setItem('mapDetail', '1'); }
+      layerButtons();
+      if (M.view && M.view.scale < DETAIL) toast(t('mapZoomIn'));
+      draw();
+    });
+    $('mapIso').addEventListener('click', showIso);
+    layerButtons();
     new ResizeObserver(() => { if (!M.view && M.state) fit(); else draw(); }).observe(m);
+  }
+
+  function layerButtons() {
+    const lots = !!M.state?.lots;
+    $('mapLayers').hidden = !lots;
+    $('mapDetail').setAttribute('aria-pressed', String(M.detail));
+    $('mapTypes').setAttribute('aria-pressed', String(M.types));
+    $('mapDetail').title = t('mapDetailHint');
+    $('mapTypes').title = t('mapTypesHint');
+    $('mapIso').title = t('mapIsoHint');
+  }
+
+  // ---------- isometric view ----------
+  const ISO = { size: Number(localStorage.getItem('isoSize')) || 100, roofs: localStorage.getItem('isoRoofs') === '1' };
+
+  function isoCenter() {
+    const own = M.selPt ? editPoints().find(p => p.i === M.selPt.i) : null;
+    if (own) return [own.x, own.y, true];
+    return [Math.round(M.view.cx), Math.round(M.view.cy), false];
+  }
+
+  function showIso() {
+    if (!M.view || !M.state?.lots) return;
+    const [cx, cy, picked] = isoCenter();
+    const dlg = $('dlg');
+    const box = el('div', { class: 'iso-box' });
+    const render = () => {
+      const n = ISO.size, x = cx - Math.floor(n / 2), y = cy - Math.floor(n / 2);
+      const marks = [];
+      const seen = new Set();
+      M.regions.forEach((reg, ri) => {
+        let labelled = false;
+        for (const p of regionPoints(reg, '')) {
+          if (p.x < x || p.y < y || p.x >= x + n || p.y >= y + n || seen.has(p.x + ',' + p.y)) continue;
+          seen.add(p.x + ',' + p.y);
+          marks.push({ x: p.x, y: p.y, z: p.z, color: colorOf(ri), label: labelled ? null : reg.name });
+          labelled = true;
+        }
+      });
+      if (picked) marks.unshift({ x: cx, y: cy, color: '#ffffff', label: t('isoHere') });
+      const q = { x, y, w: n, h: n, z0: 0, z1: ISO.roofs ? 7 : 0, marks: marks.slice(0, 400) };
+      box.classList.remove('full');
+      box.replaceChildren(el('p', { class: 'muted', text: t('isoLoading') }));
+      const img = new Image();
+      img.alt = t('isoTitle', cx, cy);
+      img.onload = () => box.replaceChildren(img);
+      img.onerror = () => box.replaceChildren(el('p', { class: 'muted', text: t('isoFailed') }));
+      img.onclick = () => box.classList.toggle('full');
+      img.src = 'iso.png?q=' + encodeURIComponent(JSON.stringify(q));
+    };
+    const sizes = el('div', { class: 'seg' }, [60, 100, 160].map(n => el('button', {
+      type: 'button', class: ISO.size === n ? 'on' : null, text: String(n),
+      onclick: e => {
+        ISO.size = n; localStorage.setItem('isoSize', String(n));
+        e.currentTarget.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget));
+        render();
+      },
+    })));
+    const roofs = el('label', { class: 'check' }, el('input', {
+      type: 'checkbox', checked: ISO.roofs,
+      onchange: e => { ISO.roofs = e.currentTarget.checked; localStorage.setItem('isoRoofs', ISO.roofs ? '1' : '0'); render(); },
+    }), ' ' + t('isoRoofs'));
+    $('dlgBody').replaceChildren(
+      el('h3', { text: t('isoTitle', cx, cy) }),
+      el('div', { class: 'iso-tools' }, el('span', { class: 'muted', text: t('isoSize') }), sizes, roofs),
+      box,
+      el('p', { class: 'muted', text: t('isoHint') }),
+    );
+    dlg.classList.add('wide');
+    dlg.addEventListener('close', () => dlg.classList.remove('wide'), { once: true });
+    dlg.showModal();
+    render();
   }
 
   bind();
@@ -675,7 +841,7 @@
     reload: () => { M.stale = true; dirty(false); return guard(() => load(true)); },
     save,
     discard: () => { if (M.state) apply(M.state); },
-    texts: () => { if (M.state) renderSide(); renderNote(); },
+    texts: () => { if (M.state) renderSide(); renderNote(); layerButtons(); $('mapLegend').dataset.lang = ''; draw(); },
     redraw: draw,
     _state: M,
   };

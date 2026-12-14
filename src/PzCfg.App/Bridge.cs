@@ -246,7 +246,74 @@ public sealed class Bridge
     {
         var cfg = _ws.Open(server);
         _pyramid = _ws.PyramidFor(cfg);
-        return ToNode(SpawnApi.State(_ws, cfg, _lang));
+        var lots = _ws.LotsFor(cfg);
+        lock (_lotTiles)
+        {
+            if (!ReferenceEquals(lots, _lots)) { _lotTiles.Clear(); _packs = null; }
+            _lots = lots;
+            _packFiles = TexturePacks.FilesFor(_ws.GameDir, _ws.ModsFor(cfg));
+        }
+        var node = ToNode(SpawnApi.State(_ws, cfg, _lang));
+        if (node is JsonObject o)
+        {
+            o["lots"] = lots.Folders.Count > 0;
+            o["mapTypes"] = new JsonArray(MapView.Legend(_lang).Select(l => (JsonNode)new JsonObject
+            {
+                ["label"] = l.Label, ["color"] = "#" + l.Rgb.ToString("x6", System.Globalization.CultureInfo.InvariantCulture),
+            }).ToArray());
+        }
+        return node;
+    }
+
+    private MapLots? _lots;
+    private List<string>? _packFiles;
+    private TexturePacks? _packs;
+    private readonly Dictionary<(string, int, int), byte[]?> _lotTiles = [];
+
+    /// <summary>A cell of the detailed top-down map (served as https://pzcfg.app/lots/&lt;style&gt;/&lt;cx&gt;/&lt;cy&gt;.png).</summary>
+    public byte[]? LotTile(string style, int cx, int cy)
+    {
+        MapLots? lots;
+        lock (_lotTiles)
+        {
+            lots = _lots;
+            if (lots is null) return null;
+            if (_lotTiles.TryGetValue((style, cx, cy), out var hit)) return hit;
+        }
+        var px = LotMap.Cell(lots, cx, cy, style == LotMap.ByType ? LotMap.ByType : LotMap.Plain);
+        var png = px is null ? null : Png.Encode(px, LotHeader.CellSize, LotHeader.CellSize);
+        lock (_lotTiles)
+        {
+            if (!ReferenceEquals(lots, _lots)) return png;
+            if (_lotTiles.Count > 1500) _lotTiles.Clear();
+            _lotTiles[(style, cx, cy)] = png;
+        }
+        return png;
+    }
+
+    /// <summary>
+    /// The isometric picture of an area (served as https://pzcfg.app/iso.png?q=…), q = JSON
+    /// {x, y, w, h, z0, z1, title, marks: [{x, y, label, color, w, h, z}]}.
+    /// </summary>
+    public byte[]? IsoPng(string query)
+    {
+        MapLots? lots;
+        TexturePacks? packs;
+        lock (_lotTiles)
+        {
+            lots = _lots;
+            if (lots is null || _packFiles is null) return null;
+            packs = _packs ??= new TexturePacks(_packFiles);
+        }
+        var q = JsonNode.Parse(query) as JsonObject ?? throw new FormatException("bad query");
+        int I(string k, int d) => q[k] is JsonValue v && v.TryGetValue<int>(out var n) ? n : d;
+        var marks = (q["marks"] as JsonArray ?? []).OfType<JsonObject>().Select(m => new MapMark(
+            m["x"]!.GetValue<int>(), m["y"]!.GetValue<int>(), m["label"]?.GetValue<string>(), m["color"]?.GetValue<string>() ?? "#ffd84a",
+            Math.Max(1, m["w"]?.GetValue<int>() ?? 1), Math.Max(1, m["h"]?.GetValue<int>() ?? 1), m["z"]?.GetValue<int>() ?? 0)).ToList();
+        var w = Math.Clamp(I("w", 100), 1, IsoScene.MaxSide);
+        var h = Math.Clamp(I("h", 100), 1, IsoScene.MaxSide);
+        var scene = IsoScene.Build(lots, packs, I("x", 0), I("y", 0), w, h, I("z0", 0), I("z1", 0), null, marks);
+        return IsoPicture.Render(scene, q["title"]?.GetValue<string>());
     }
 
     /// <summary>Points of map regions (file=) not yet in the regions file, so the map can show them before saving.</summary>
