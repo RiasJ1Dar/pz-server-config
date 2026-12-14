@@ -34,7 +34,10 @@ public static class McpMode
                     "Mods: list_mods shows installed mods, the server's Mods= list and the mods the player enabled in the game; " +
                     "set_server_mods sets the list and fills WorkshopItems=, Map= and mod map spawn regions the way the game does. " +
                     "A separate dedicated server (not one hosted from the game): update_workshop_mods downloads or updates the WorkshopItems= mods with steamcmd, " +
-                    "start_server writes a start script (it updates the mods first) and starts the server in its own console window.";
+                    "start_server writes a start script (it updates the mods first) and starts the server in its own console window. " +
+                    "Mods' own settings (media\\sandbox-options.txt) are options too: list_sections shows them with kind \"mods\". " +
+                    "Players, roles and bans (the server's database, only while it is stopped): get_players, edit_player, save_role, delete_role, set_default_role, ban. " +
+                    "A running server (dedicated or Host in the game) through RCON: enable_rcon, online_players, rcon (message, kick, save, quit or any admin command).";
             })
             .WithStdioServerTransport()
             .WithTools<PzTools>();
@@ -99,11 +102,11 @@ public sealed class PzTools(McpContext ctx)
         return ctx.Workspace.Open(server);
     }
 
-    private OptionDef Resolve(string key, string? kind)
+    private OptionDef Resolve(string key, string? kind, ServerConfig cfg)
     {
-        if (key.StartsWith("server:", StringComparison.OrdinalIgnoreCase)) return Resolve(key[7..], "server");
-        if (key.StartsWith("sandbox:", StringComparison.OrdinalIgnoreCase)) return Resolve(key[8..], "sandbox");
-        var s = ctx.Workspace.Schema;
+        if (key.StartsWith("server:", StringComparison.OrdinalIgnoreCase)) return Resolve(key[7..], "server", cfg);
+        if (key.StartsWith("sandbox:", StringComparison.OrdinalIgnoreCase)) return Resolve(key[8..], "sandbox", cfg);
+        var s = ctx.Workspace.SchemaFor(cfg);
         if (kind is not null)
             return s.Find(kind.Equals("sandbox", StringComparison.OrdinalIgnoreCase) ? OptionKind.Sandbox : OptionKind.Server, key)
                 ?? throw new McpException($"Unknown {kind} option '{key}'");
@@ -178,6 +181,7 @@ public sealed class PzTools(McpContext ctx)
         values = o.EnumLabels?.Select((l, i) => $"{i + 1} = {l}").ToList(),
         maxLength = o.MaxLength is > 0 ? o.MaxLength : null,
         section = o.Section,
+        mod = o.Mod,
         description = desc ? o.Description : null,
     };
 
@@ -192,13 +196,13 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate)
         {
             var cfg = Open(server);
-            var def = Resolve(key, kind);
+            var def = Resolve(key, kind, cfg);
             return Json(ctx.Workspace.CatalogFor(cfg, Lang(lang)).View(def, cfg));
         }
     }
 
     [McpServerTool(Name = "list_sections", ReadOnly = true, Idempotent = true)]
-    [Description("Lists the option sections (the game's menu groups and pages, plus options the menu does not show).")]
+    [Description("Lists the option sections (the game's menu groups and pages, options the menu does not show, and kind \"mods\": pages that the server's enabled mods add to SandboxVars.lua).")]
     public string ListSections(
         [Description("Server name; default: the first server")] string? server = null,
         [Description("Language: uk or en")] string? lang = null)
@@ -228,7 +232,7 @@ public sealed class PzTools(McpContext ctx)
             {
                 try
                 {
-                    var def = Resolve(c.Key, c.Kind);
+                    var def = Resolve(c.Key, c.Kind, cfg);
                     list.Add(new OptionChange(def.Kind, def.Key, c.Value));
                 }
                 catch (McpException ex)
@@ -237,7 +241,7 @@ public sealed class PzTools(McpContext ctx)
                 }
             }
             if (errors.Count > 0) return Json(new { ok = false, written = 0, errors });
-            var r = cfg.Apply(ctx.Workspace.Schema, list);
+            var r = cfg.Apply(ctx.Workspace.SchemaFor(cfg), list);
             return Json(new
             {
                 ok = r.Ok,
@@ -602,6 +606,58 @@ public sealed class PzTools(McpContext ctx)
                 : PlayersChange(cfg, "banIp", new JsonObject { ["ip"] = ip, ["username"] = username, ["reason"] = reason, ["ban"] = ban }, lang);
         }
     }
+
+    private async Task<string> RconRun(string? server, string? lang, Func<ServerConfig, Task<object>> body)
+    {
+        ServerConfig cfg;
+        lock (ctx.Gate) cfg = Open(server);
+        try
+        {
+            return Json(await body(cfg));
+        }
+        catch (RconException ex)
+        {
+            throw new McpException(AppTexts.Load(Lang(lang)).Error(ex.Error));
+        }
+    }
+
+    [McpServerTool(Name = "enable_rcon", Destructive = false, Idempotent = true)]
+    [Description("Turns on the remote console: sets a random RCONPassword (and RCONPort 27015 when it is 0) in the server's .ini. Works from the next server start.")]
+    public string EnableRcon([Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var r = RconApi.Enable(cfg, ctx.Workspace.SchemaFor(cfg));
+            var (port, _) = RconApi.Settings(cfg);
+            return Json(new { ok = r.Ok, backup = r.BackupDir, port, running = ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0, note = "Takes effect on the next server start." });
+        }
+    }
+
+    [McpServerTool(Name = "online_players", ReadOnly = true, Idempotent = true)]
+    [Description("Who is on the running server now (RCON \"players\"). The server must run with an RCON password (enable_rcon).")]
+    public Task<string> OnlinePlayers(
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null) =>
+        RconRun(server, lang, async cfg => new { players = await RconApi.PlayersAsync(cfg) });
+
+    [McpServerTool(Name = "rcon", Destructive = true)]
+    [Description("Acts on the running server through RCON: message (text to everyone), kick (user, optional text = reason), save (the world), quit (save and stop the server), or raw (command = any admin command without the slash, e.g. help, setaccesslevel \"name\" moderator). Returns the server's reply.")]
+    public Task<string> RconCommand(
+        [Description("message, kick, save, quit or raw")] string action,
+        [Description("Text of the message, or the kick reason")] string? text = null,
+        [Description("Player for kick")] string? user = null,
+        [Description("Command for raw")] string? command = null,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null) =>
+        RconRun(server, lang, async cfg =>
+        {
+            var cmd = action == "raw" ? (command ?? "").Trim().TrimStart('/') : RconApi.Command(action, user, text);
+            if (cmd.Length == 0) throw new RconException("rcon.empty");
+            var reply = Translations.Clean(await RconApi.RunAsync(cfg, cmd));
+            var refused = RconApi.ReplyError(action, reply);
+            return new { ok = refused is null, command = cmd, reply, error = refused is null ? null : AppTexts.Load(Lang(lang)).Error(new ValueError(refused, user ?? "")) };
+        });
 
     private string SaveSpawns(ServerConfig cfg, List<SpawnRegion> regions, string? lang)
     {

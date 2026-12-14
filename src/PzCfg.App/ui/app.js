@@ -89,6 +89,7 @@ function applyTexts() {
   if (window.ModsView) window.ModsView.texts();
   if (window.LaunchView) window.LaunchView.texts();
   if (window.PlayersView) window.PlayersView.texts();
+  if (window.ConsoleView) window.ConsoleView.texts();
 }
 
 // ---------- start ----------
@@ -121,7 +122,7 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
-const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch' };
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch', console: 'tabConsole' };
 function showView(v) {
   S.view = v in VIEWS ? v : 'settings';
   localStorage.setItem('view', S.view);
@@ -134,6 +135,7 @@ function showView(v) {
   if (S.view === 'mods' && window.ModsView) window.ModsView.show();
   if (S.view === 'launch' && window.LaunchView) window.LaunchView.show();
   if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
+  if (window.ConsoleView) { if (S.view === 'console') window.ConsoleView.show(); else window.ConsoleView.hide(); }
 }
 
 function setProfile(profile, servers, preferred) {
@@ -167,6 +169,7 @@ function applyState(data, keepPending = false) {
   if (window.ModsView) window.ModsView.serverChanged(keepPending);
   if (window.LaunchView) window.LaunchView.serverChanged();
   if (window.PlayersView) window.PlayersView.serverChanged();
+  if (window.ConsoleView) window.ConsoleView.serverChanged();
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
   renderNav();
@@ -215,7 +218,7 @@ function renderNav() {
   let lastKind = null;
   for (const s of S.data.sections) {
     if (s.kind !== lastKind) {
-      nav.append(el('h3', { text: t(s.kind === 'server' ? 'serverFile' : 'sandboxFile') }));
+      nav.append(el('h3', { text: t(s.kind === 'server' ? 'serverFile' : s.kind === 'mods' ? 'modsFile' : 'sandboxFile') }));
       lastKind = s.kind;
     }
     const count = S.changedOnly ? S.data.options.filter(o => o.section === s.id && differsFromDefault(o)).length : s.count;
@@ -224,6 +227,7 @@ function renderNav() {
       tabindex: '0',
       onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
       class: s.id === S.section && !S.query ? 'active' : '',
+      title: s.mod ? t('fromMod', s.mod) : null,
       onclick: () => { S.section = s.id; S.query = ''; $('search').value = ''; renderNav(); renderMain(); $('main').scrollTop = 0; },
     }, el('span', {}, s.name, changedIn.has(s.id) ? el('span', { class: 'dot', title: t('changed') }) : null), el('span', { class: 'n', text: count })));
   }
@@ -248,7 +252,7 @@ function renderMain() {
   } else {
     list = S.data.options.filter(o => o.section === S.section);
     const sec = S.data.sections.find(s => s.id === S.section);
-    title = el('h2', {}, sec?.name ?? '', el('span', { class: 'sub', text: t(sec?.kind === 'sandbox' ? 'sandboxFile' : 'serverFile') }));
+    title = el('h2', {}, sec?.name ?? '', el('span', { class: 'sub', text: (sec?.mod ? t('fromMod', sec.mod) + ' · ' : '') + t(sec?.kind === 'server' ? 'serverFile' : 'sandboxFile') }));
   }
   if (S.changedOnly) list = list.filter(differsFromDefault);
   main.append(title);
@@ -266,6 +270,8 @@ function card(o, sectionLabel) {
   const box = el('div', { class: 'opt', id: 'opt-' + o.id });
   const badges = [];
   if (sectionLabel) badges.push(el('span', { class: 'badge sec', text: sectionLabel }));
+  if (o.mod && (sectionLabel || S.data.sections.find(x => x.id === o.section)?.kind !== 'mods'))
+    badges.push(el('span', { class: 'badge mod', text: t('fromMod', o.mod) }));
   if (!o.inGameMenu) badges.push(el('span', { class: 'badge', text: t('notInMenu') }));
   if (o.generated) badges.push(el('span', { class: 'badge', text: t('generated') }));
   if (o.status === 'missing') badges.push(el('span', { class: 'badge warn', text: t('statusMissing') }));
@@ -349,7 +355,7 @@ function change(o, v) {
   if (v === f && o.status !== 'invalid') S.pending.delete(o.id); else S.pending.set(o.id, v);
   clearTimeout(validateTimers.get(o.id));
   validateTimers.set(o.id, setTimeout(async () => {
-    const r = await guard(() => call('validate', { kind: o.kind, key: o.key, value: v }));
+    const r = await guard(() => call('validate', { server: S.server, kind: o.kind, key: o.key, value: v }));
     if (!r) return;
     if (r.ok) S.errors.delete(o.id); else S.errors.set(o.id, r.message);
     refreshCard(o);
@@ -482,6 +488,7 @@ $('tabMap').addEventListener('click', () => showView('map'));
 $('tabMods').addEventListener('click', () => showView('mods'));
 $('tabLaunch').addEventListener('click', () => showView('launch'));
 $('tabPlayers').addEventListener('click', () => showView('players'));
+$('tabConsole').addEventListener('click', () => showView('console'));
 $('themeBtn').addEventListener('click', cycleTheme);
 // Simple mode locks options whose wrong value can break the server; advanced unlocks them.
 S.mode = localStorage.getItem('mode') === 'advanced' ? 'advanced' : 'simple';

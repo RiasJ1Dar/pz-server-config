@@ -76,9 +76,11 @@ public sealed record OptionView(
     IReadOnlyList<string>? EnumLabels,
     string? Value,
     string Status,
-    string? Lock = null);
+    string? Lock = null,
+    string? Mod = null);
 
-public sealed record SectionView(string Id, string Kind, string Name, int Count, bool SteamOnly);
+/// <summary>A page of the sidebar; Kind is server, sandbox or mods (a page a mod adds to SandboxVars.lua).</summary>
+public sealed record SectionView(string Id, string Kind, string Name, int Count, bool SteamOnly, string? Mod = null);
 
 /// <summary>Builds the option list for the window and the MCP tools.</summary>
 public sealed class Catalog
@@ -122,18 +124,22 @@ public sealed class Catalog
     {
         var counts = options.GroupBy(o => o.Section).ToDictionary(g => g.Key, g => g.Count());
         var res = new List<SectionView>();
-        void Add(string id, string kind, string name, bool steam)
+        void Add(string id, string kind, string name, bool steam, string? mod = null)
         {
-            if (counts.TryGetValue(id, out var n) && n > 0) res.Add(new SectionView(id, kind, name, n, steam));
+            if (counts.TryGetValue(id, out var n) && n > 0) res.Add(new SectionView(id, kind, name, n, steam, mod));
         }
         foreach (var g in Schema.ServerGroups)
             Add("server." + g.Id, "server", GroupName(g.Id), g.SteamOnly);
         Add("server._mods", "server", Texts.Get("sections", "_mods")!, false);
         Add("server._anticheat", "server", Texts.Get("sections", "_anticheat")!, false);
         Add("server._hidden", "server", Texts.Get("sections", "_hidden")!, false);
-        foreach (var p in Schema.SandboxPages)
+        foreach (var p in Schema.SandboxPages.Where(p => p.ModName is null))
             Add("sandbox." + p.Id, "sandbox", Game.Get("Sandbox_" + p.Id, Texts.GameLang) ?? p.Id, false);
         Add("sandbox._hidden", "sandbox", Texts.Get("sections", "_hidden")!, false);
+        foreach (var p in Schema.SandboxPages.Where(p => p.ModName is not null))
+            Add("sandbox." + p.Id, "mods",
+                p.Id.StartsWith(ModSandbox.NoPagePrefix, StringComparison.Ordinal) ? p.ModName! : Game.Get("Sandbox_" + p.Id, Texts.GameLang) ?? p.Id,
+                false, p.ModName);
         return res;
     }
 
@@ -175,7 +181,7 @@ public sealed class Catalog
             src = desc is null ? null : "game";
             if (d.Type == OptionType.Enum)
                 labels = Enumerable.Range(1, d.Count)
-                    .Select(i => Game.Get("Sandbox_" + tr + "_option" + i, gl) ?? i.ToString(CultureInfo.InvariantCulture))
+                    .Select(i => Game.Get("Sandbox_" + (d.ValueTr ?? tr) + "_option" + i, gl) ?? i.ToString(CultureInfo.InvariantCulture))
                     .ToList();
         }
         var value = cfg?.GetFileValue(d);
@@ -183,9 +189,10 @@ public sealed class Catalog
         var section = SectionOf(d);
         return new OptionView(d.Id, d.Kind == OptionKind.Server ? "server" : "sandbox", d.Key,
             d.Type.ToString().ToLowerInvariant(), name, desc, src, section,
-            d.Group is not null || ModKeys.Contains(d.Key),
+            (d.Group is not null && !d.Group.StartsWith(ModSandbox.NoPagePrefix, StringComparison.Ordinal)) || ModKeys.Contains(d.Key),
             d.Min, d.Max, d.Count, d.MaxLength, d.Default, d.Generated, labels, value, status,
-            d.Kind == OptionKind.Server ? Locks.GetValueOrDefault(d.Key) ?? (d.Key.StartsWith("AntiCheat", StringComparison.Ordinal) ? "tech" : null) : null);
+            d.Kind == OptionKind.Server ? Locks.GetValueOrDefault(d.Key) ?? (d.Key.StartsWith("AntiCheat", StringComparison.Ordinal) ? "tech" : null) : null,
+            d.ModName);
     }
 
     public IReadOnlyList<OptionView> Views(ServerConfig? cfg) => Schema.All.Select(d => View(d, cfg)).ToList();
@@ -219,7 +226,7 @@ public sealed class Workspace
     /// <summary>The player's own profile (mods enabled in the game's main menu live there); only read.</summary>
     public string PlayerProfileDir { get; set; } = GameLocator.DefaultProfileDir;
     /// <summary>The dedicated server used for starting; its own Workshop downloads count as installed mods.</summary>
-    public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); } }
+    public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); _schemas.Clear(); } }
     public string? GameDir { get; }
     public Schema Schema { get; }
     public Version GameVersion { get; }
@@ -238,6 +245,7 @@ public sealed class Workspace
         ProfileDir = dir;
         _translations.Clear();
         _mods.Clear();
+        _schemas.Clear();
         _allMods = null;
     }
 
@@ -266,7 +274,7 @@ public sealed class Workspace
                 ServerInstallDir is null ? null : [DedicatedServer.WorkshopContentDir(ServerInstallDir)]);
         }
         catch (IOException) { _allMods = []; }
-        if (refresh) _mods.Clear();
+        if (refresh) { _mods.Clear(); _schemas.Clear(); }
         return _allMods;
     }
 
@@ -304,10 +312,22 @@ public sealed class Workspace
         return null;
     }
 
+    private readonly Dictionary<string, Schema> _schemas = new();
+
+    /// <summary>The game's options plus those the server's enabled mods add (media\sandbox-options.txt).</summary>
+    public Schema SchemaFor(ServerConfig? cfg)
+    {
+        var key = cfg?.Ini.Get("Mods") ?? "";
+        if (_schemas.TryGetValue(key, out var s)) return s;
+        s = Schema.WithMods(ModsFor(cfg));
+        _schemas[key] = s;
+        return s;
+    }
+
     public Catalog CatalogFor(ServerConfig? cfg, string lang)
     {
         var texts = AppTexts.Load(lang);
-        return new Catalog(Schema, TranslationsFor(cfg, texts.GameLang), texts);
+        return new Catalog(SchemaFor(cfg), TranslationsFor(cfg, texts.GameLang), texts);
     }
 
     public IReadOnlyList<string> Servers() => ServerConfig.ListServers(ProfileDir);

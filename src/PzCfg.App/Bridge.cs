@@ -52,6 +52,8 @@ public sealed class Bridge
             {
                 "launchUpdate" => await LaunchUpdateAsync(p),
                 "downloadSteamCmd" => await DownloadSteamCmdAsync(),
+                "rcon" => await RconStateAsync(p),
+                "rconAction" => await RconActionAsync(p),
                 _ => await Task.Run(() => { lock (_gate) return Dispatch(method, p); }),
             };
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString(Catalog.Json);
@@ -89,6 +91,7 @@ public sealed class Bridge
         "launchStart" => LaunchScript(p["server"]!.GetValue<string>(), true),
         "players" => PlayersApi.State(_ws.Open(p["server"]!.GetValue<string>())),
         "playersAction" => PlayersAction(p),
+        "rconEnable" => RconEnable(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
@@ -194,7 +197,8 @@ public sealed class Bridge
     private JsonObject Validate(JsonObject p)
     {
         var kind = p["kind"]!.GetValue<string>() == "sandbox" ? OptionKind.Sandbox : OptionKind.Server;
-        var def = _ws.Schema.Find(kind, p["key"]!.GetValue<string>()) ?? throw new InvalidOperationException("Unknown option");
+        var cfg = p["server"]?.GetValue<string>() is { Length: > 0 } sv ? _ws.Open(sv) : null;
+        var def = _ws.SchemaFor(cfg).Find(kind, p["key"]!.GetValue<string>()) ?? throw new InvalidOperationException("Unknown option");
         var err = Values.Validate(def, p["value"]?.GetValue<string>() ?? "", out var norm);
         return new JsonObject { ["ok"] = err is null, ["message"] = err is null ? null : Texts.Error(err), ["normalized"] = norm };
     }
@@ -207,7 +211,7 @@ public sealed class Bridge
             c!["kind"]!.GetValue<string>() == "sandbox" ? OptionKind.Sandbox : OptionKind.Server,
             c["key"]!.GetValue<string>(),
             c["value"]?.GetValue<string>() ?? "")).ToList();
-        var r = cfg.Apply(_ws.Schema, changes);
+        var r = cfg.Apply(_ws.SchemaFor(cfg), changes);
         var res = new JsonObject
         {
             ["ok"] = r.Ok,
@@ -431,6 +435,68 @@ public sealed class Bridge
         {
             lock (_gate) _updating = false;
         }
+    }
+
+    // ---------- remote console (RCON) ----------
+
+    private ServerConfig OpenLocked(string server) { lock (_gate) return _ws.Open(server); }
+
+    private string RconError(RconException ex) => Texts.Error(ex.Error);
+
+    /// <summary>Whether the server runs, its RCON settings and, when it answers, who is online.</summary>
+    private async Task<JsonNode?> RconStateAsync(JsonObject p)
+    {
+        var cfg = OpenLocked(p["server"]!.GetValue<string>());
+        var (port, pwd) = RconApi.Settings(cfg);
+        var running = await Task.Run(() => ServerProcess.Find(cfg.ProfileDir, cfg.Name));
+        var res = new JsonObject
+        {
+            ["port"] = port,
+            ["hasPassword"] = pwd.Length > 0,
+            ["running"] = running.Count > 0,
+        };
+        if (running.Count > 0 && pwd.Length > 0 && port > 0)
+        {
+            try
+            {
+                res["players"] = ToNode(await RconApi.PlayersAsync(cfg));
+                res["connected"] = true;
+            }
+            catch (RconException ex)
+            {
+                res["connected"] = false;
+                res["error"] = RconError(ex);
+            }
+        }
+        return res;
+    }
+
+    private async Task<JsonNode?> RconActionAsync(JsonObject p)
+    {
+        var cfg = OpenLocked(p["server"]!.GetValue<string>());
+        var action = p["action"]!.GetValue<string>();
+        try
+        {
+            var command = action == "raw"
+                ? (p["command"]?.GetValue<string>() ?? "").Trim().TrimStart('/')
+                : RconApi.Command(action, p["user"]?.GetValue<string>(), p["text"]?.GetValue<string>());
+            if (command.Length == 0) throw new RconException("rcon.empty");
+            var reply = Translations.Clean(await RconApi.RunAsync(cfg, command));
+            var refused = RconApi.ReplyError(action, reply);
+            return new JsonObject { ["command"] = command, ["reply"] = reply, ["error"] = refused is null ? null : Texts.Error(new ValueError(refused, p["user"]?.GetValue<string>() ?? "")) };
+        }
+        catch (RconException ex)
+        {
+            throw new InvalidOperationException(RconError(ex));
+        }
+    }
+
+    private JsonObject RconEnable(string server)
+    {
+        var cfg = _ws.Open(server);
+        var r = RconApi.Enable(cfg, _ws.SchemaFor(cfg));
+        if (!r.Ok) throw new InvalidOperationException(string.Join("; ", r.Errors.Select(e => Texts.Error(e.Error))));
+        return new JsonObject { ["ok"] = true, ["backup"] = r.BackupDir, ["running"] = ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0 };
     }
 
     private JsonObject PlayersAction(JsonObject p)

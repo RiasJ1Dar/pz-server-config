@@ -212,6 +212,7 @@ input[type=number] { -moz-appearance: textfield; }
 .badge.err { color: var(--err); border-color: color-mix(in srgb, var(--err) 50%, transparent); }
 .badge.chg { color: var(--chg); border-color: color-mix(in srgb, var(--chg) 50%, transparent); background: var(--chg-bg); }
 .badge.sec { color: var(--text); }
+.badge.mod { color: var(--text); border-style: dashed; }
 
 .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; min-height: 32px; }
 .switch input {
@@ -347,6 +348,11 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
 
 /* ---------- players ---------- */
 .players-main { max-width: 1100px; }
+.console-main { max-width: 980px; }
+.console-main .panel { margin-bottom: 12px; }
+.rc-log { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
+.rc-line pre { margin: 2px 0 0; white-space: pre-wrap; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; color: var(--muted); }
+.rc-line.err pre { color: var(--err); }
 .players-main .panel { margin-bottom: 12px; }
 .players-main .panel h3 input[type=search] { max-width: 260px; font-weight: 400; }
 .panel h4 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }

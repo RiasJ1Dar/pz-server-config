@@ -34,11 +34,16 @@ public sealed class OptionDef
     public string? Group { get; init; }
     /// <summary>Sandbox translation id: Sandbox_&lt;Tr&gt;.</summary>
     public string? Tr { get; init; }
+    /// <summary>Enum labels id: Sandbox_&lt;ValueTr&gt;_option&lt;n&gt; (a mod's valueTranslation); null means <see cref="Tr"/>.</summary>
+    public string? ValueTr { get; init; }
+    /// <summary>The mod that adds this option (media\sandbox-options.txt); null for the game's own.</summary>
+    public string? ModId { get; init; }
+    public string? ModName { get; init; }
 
     public string Id => (Kind == OptionKind.Server ? "server:" : "sandbox:") + Key;
 }
 
-public sealed record GroupDef(string Id, bool Custom, bool SteamOnly);
+public sealed record GroupDef(string Id, bool Custom, bool SteamOnly, string? ModName = null);
 
 public sealed class Schema
 {
@@ -51,6 +56,26 @@ public sealed class Schema
     private Dictionary<string, OptionDef>? _byId;
 
     public IEnumerable<OptionDef> All => Server.Concat(Sandbox);
+
+    /// <summary>This schema plus the sandbox options of <paramref name="mods"/> (in load order) and their new pages.</summary>
+    public Schema WithMods(IEnumerable<ModInfo> mods)
+    {
+        var taken = new HashSet<string>(Sandbox.Select(o => o.Key), StringComparer.Ordinal);
+        var extra = ModSandbox.Read(mods, taken);
+        if (extra.Count == 0) return this;
+        var pages = SandboxPages.ToList();
+        var known = new HashSet<string>(pages.Select(p => p.Id), StringComparer.Ordinal);
+        foreach (var o in extra)
+            if (o.Group is { } g && known.Add(g)) pages.Add(new GroupDef(g, true, false, o.ModName));
+        return new Schema
+        {
+            GameVersion = GameVersion,
+            ServerGroups = ServerGroups,
+            SandboxPages = pages,
+            Server = Server,
+            Sandbox = Sandbox.Concat(extra).ToList(),
+        };
+    }
 
     public OptionDef? Find(OptionKind kind, string key)
     {
