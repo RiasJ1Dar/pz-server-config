@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PzCfg.App/PzCfg.App.csproj" />
+    <Project Path="src/PzCfg.Core/PzCfg.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PzCfg.Tests/PzCfg.Tests.csproj" />
+  </Folder>
+</Solution>

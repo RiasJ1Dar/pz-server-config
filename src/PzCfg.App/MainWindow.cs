@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Media.Imaging;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace PzCfg.App;
+
+/// <summary>The window: a WebView2 showing the embedded ui/ files, talking to <see cref="Bridge"/>.</summary>
+public sealed class MainWindow : Window
+{
+    private const string Origin = "https://pzcfg.app/";
+    private readonly WebView2 _web = new();
+    private readonly Bridge _bridge;
+
+    public MainWindow(CliOptions options)
+    {
+        Title = "PZ Server Config";
+        Width = 1320;
+        Height = 880;
+        MinWidth = 900;
+        MinHeight = 600;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        using (var icon = typeof(MainWindow).Assembly.GetManifestResourceStream("ui/icon.png"))
+        {
+            if (icon is not null) Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        }
+        Content = _web;
+        _bridge = new Bridge(options, this);
+        Loaded += async (_, _) => await InitAsync();
+        Closing += (_, e) =>
+        {
+            if (!_bridge.ForceClose && _bridge.DirtyCount > 0 &&
+                MessageBox.Show(this, _bridge.Texts.App("unsaved"), Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                e.Cancel = true;
+        };
+    }
+
+    private async Task InitAsync()
+    {
+        try
+        {
+            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null, data);
+            await _web.EnsureCoreWebView2Async(env);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            MessageBox.Show(this,
+                "Microsoft Edge WebView2 Runtime is missing.\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the program again.",
+                Title, MessageBoxButton.OK, MessageBoxImage.Error);
+            Close();
+            return;
+        }
+
+        var core = _web.CoreWebView2;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreDevToolsEnabled = Debugger.IsAttached || Environment.GetEnvironmentVariable("PZCFG_DEVTOOLS") == "1";
+        core.Settings.IsGeneralAutofillEnabled = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) => Serve(core, e);
+        core.NavigationStarting += (_, e) =>
+        {
+            if (!e.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
+        };
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
+                Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+        };
+        core.WebMessageReceived += async (_, e) =>
+        {
+            var reply = await _bridge.HandleAsync(e.WebMessageAsJson);
+            core.PostWebMessageAsJson(reply);
+        };
+        if (Environment.GetEnvironmentVariable("PZCFG_UITEST") is { Length: > 0 } test && File.Exists(test))
+            core.NavigationCompleted += async (_, _) => await RunUiTestAsync(core, test);
+        _web.Source = new Uri(Origin + "index.html");
+    }
+
+    /// <summary>
+    /// Development aid: PZCFG_UITEST=&lt;file.js&gt; runs that script in the page once it has loaded.
+    /// The script sets window.__testResult; it is written to &lt;file.js&gt;.result.json and the window closes.
+    /// </summary>
+    private async Task RunUiTestAsync(CoreWebView2 core, string script)
+    {
+        await core.ExecuteScriptAsync(await File.ReadAllTextAsync(script));
+        string result = "null";
+        for (var i = 0; i < 120 && result == "null"; i++)
+        {
+            await Task.Delay(500);
+            result = await core.ExecuteScriptAsync("window.__testResult === undefined ? null : JSON.stringify(window.__testResult)");
+        }
+        await File.WriteAllTextAsync(script + ".result.json", result);
+        _bridge.ForceClose = true;
+        Close();
+    }
+
+    private static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var path = new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
+        if (path.Length == 0) path = "index.html";
+        var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("ui/" + path);
+        if (stream is null)
+        {
+            e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        var type = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".html" => "text/html; charset=utf-8",
+            ".js" => "text/javascript; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".png" => "image/png",
+            ".svg" => "image/svg+xml",
+            _ => "application/octet-stream",
+        };
+        e.Response = core.Environment.CreateWebResourceResponse(stream, 200, "OK",
+            $"Content-Type: {type}\nCache-Control: no-store\nContent-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'");
+    }
+}

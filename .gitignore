@@ -1,0 +1,16 @@
+bin/
+obj/
+artifacts/
+dist/
+TestResults/
+*.user
+.vs/
+
+# Local notes: personal paths, game texts, decompilation details. Not published.
+PLAN.md
+NEXT.md
+OPTIONS-*.md
+build/SIGNING.md
+build/*.cer
+build/*.pfx
+*.log

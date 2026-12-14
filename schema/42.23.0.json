@@ -1,0 +1,3333 @@
+{
+ "gameVersion": "42.23.0",
+ "sandboxFileVersion": 6,
+ "serverGroups": [
+  {
+   "id": "Details"
+  },
+  {
+   "id": "Steam",
+   "steamOnly": true
+  },
+  {
+   "id": "Backups"
+  },
+  {
+   "id": "SteamWorkshop",
+   "steamOnly": true,
+   "custom": true
+  },
+  {
+   "id": "Mods",
+   "custom": true
+  },
+  {
+   "id": "Map",
+   "custom": true
+  },
+  {
+   "id": "SpawnRegions",
+   "custom": true
+  },
+  {
+   "id": "Players"
+  },
+  {
+   "id": "Admin"
+  },
+  {
+   "id": "Fire"
+  },
+  {
+   "id": "PVP"
+  },
+  {
+   "id": "Loot"
+  },
+  {
+   "id": "War"
+  },
+  {
+   "id": "Faction"
+  },
+  {
+   "id": "Safehouse"
+  },
+  {
+   "id": "Chat"
+  },
+  {
+   "id": "RCON"
+  },
+  {
+   "id": "Discord"
+  },
+  {
+   "id": "UPnP"
+  },
+  {
+   "id": "Other"
+  },
+  {
+   "id": "Vehicles"
+  },
+  {
+   "id": "Voice",
+   "custom": true
+  }
+ ],
+ "sandboxPages": [
+  {
+   "id": "TimeOptions"
+  },
+  {
+   "id": "Zombie"
+  },
+  {
+   "id": "Loot"
+  },
+  {
+   "id": "WorldOptions"
+  },
+  {
+   "id": "NatureOptions"
+  },
+  {
+   "id": "Meta"
+  },
+  {
+   "id": "Character"
+  },
+  {
+   "id": "Vehicle"
+  },
+  {
+   "id": "Animal"
+  }
+ ],
+ "server": [
+  {
+   "key": "PVP",
+   "type": "boolean",
+   "default": true,
+   "group": "PVP"
+  },
+  {
+   "key": "PVPLogToolChat",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "PVPLogToolFile",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "PauseEmpty",
+   "type": "boolean",
+   "default": true,
+   "group": "Details"
+  },
+  {
+   "key": "GlobalChat",
+   "type": "boolean",
+   "default": true,
+   "group": "Chat"
+  },
+  {
+   "key": "ChatStreams",
+   "type": "string",
+   "default": "s,r,a,w,y,sh,f,all",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "Open",
+   "type": "boolean",
+   "default": true,
+   "group": "Players"
+  },
+  {
+   "key": "ServerWelcomeMessage",
+   "type": "text",
+   "default": "Welcome to Project Zomboid Multiplayer! <LINE> <LINE> To interact with the Chat panel: press Tab, T, or Enter. <LINE> <LINE> The Tab key will change the target stream of the message. <LINE> <LINE> Global Streams: /all <LINE> Local Streams: /say, /yell <LINE> Special Steams: /whisper, /safehouse, /faction. <LINE> <LINE> Press the Up arrow to cycle through your message history. Click the Gear icon to customize chat. <LINE> <LINE> Happy surviving!",
+   "maxLength": -1,
+   "group": "Chat"
+  },
+  {
+   "key": "DisplayUserName",
+   "type": "boolean",
+   "default": true,
+   "group": "Players"
+  },
+  {
+   "key": "ShowFirstAndLastName",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "UsernameDisguises",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "HideDisguisedUserName",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "SwitchZombiesOwnershipEachUpdate",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "SpawnPoint",
+   "type": "string",
+   "default": "0,0,0",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "SafetySystem",
+   "type": "boolean",
+   "default": true,
+   "group": "PVP"
+  },
+  {
+   "key": "ShowSafety",
+   "type": "boolean",
+   "default": true,
+   "group": "PVP"
+  },
+  {
+   "key": "SafetyToggleTimer",
+   "type": "integer",
+   "min": 0,
+   "max": 1000,
+   "default": 2,
+   "group": "PVP"
+  },
+  {
+   "key": "SafetyCooldownTimer",
+   "type": "integer",
+   "min": 0,
+   "max": 1000,
+   "default": 3,
+   "group": "PVP"
+  },
+  {
+   "key": "SafetyDisconnectDelay",
+   "type": "integer",
+   "min": 0,
+   "max": 60,
+   "default": 60,
+   "group": null
+  },
+  {
+   "key": "SpawnItems",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Players"
+  },
+  {
+   "key": "DefaultPort",
+   "type": "integer",
+   "min": 0,
+   "max": 65535,
+   "default": 16261,
+   "group": "Details"
+  },
+  {
+   "key": "UDPPort",
+   "type": "integer",
+   "min": 0,
+   "max": 65535,
+   "default": 16262,
+   "group": "Steam"
+  },
+  {
+   "key": "ResetID",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": null,
+   "generated": true,
+   "group": "Details"
+  },
+  {
+   "key": "Mods",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "Map",
+   "type": "string",
+   "default": "Muldraugh, KY",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "DoLuaChecksum",
+   "type": "boolean",
+   "default": true,
+   "group": "Other"
+  },
+  {
+   "key": "DenyLoginOnOverloadedServer",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "Public",
+   "type": "boolean",
+   "default": false,
+   "group": "Details"
+  },
+  {
+   "key": "PublicName",
+   "type": "string",
+   "default": "My PZ Server",
+   "maxLength": 64,
+   "group": "Details"
+  },
+  {
+   "key": "PublicDescription",
+   "type": "text",
+   "default": "",
+   "maxLength": 256,
+   "group": "Details"
+  },
+  {
+   "key": "MaxPlayers",
+   "type": "integer",
+   "min": 1,
+   "max": 254,
+   "default": 32,
+   "group": "Players"
+  },
+  {
+   "key": "PingLimit",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "group": "Players"
+  },
+  {
+   "key": "SafehousePreventsLootRespawn",
+   "type": "boolean",
+   "default": true,
+   "group": "Loot"
+  },
+  {
+   "key": "DropOffWhiteListAfterDeath",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "NoFire",
+   "type": "boolean",
+   "default": false,
+   "group": "Fire"
+  },
+  {
+   "key": "AnnounceDeath",
+   "type": "boolean",
+   "default": false,
+   "group": "Chat"
+  },
+  {
+   "key": "AnnounceAnimalDeath",
+   "type": "boolean",
+   "default": false,
+   "group": "Chat"
+  },
+  {
+   "key": "SaveWorldEveryMinutes",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "group": "Other"
+  },
+  {
+   "key": "PlayerSafehouse",
+   "type": "boolean",
+   "default": false,
+   "group": "Safehouse"
+  },
+  {
+   "key": "AdminSafehouse",
+   "type": "boolean",
+   "default": false,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseAllowTrepass",
+   "type": "boolean",
+   "default": true,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseAllowFire",
+   "type": "boolean",
+   "default": true,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseAllowLoot",
+   "type": "boolean",
+   "default": true,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseAllowRespawn",
+   "type": "boolean",
+   "default": false,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseDaySurvivedToClaim",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafeHouseRemovalTime",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 144,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseAllowNonResidential",
+   "type": "boolean",
+   "default": false,
+   "group": "Safehouse"
+  },
+  {
+   "key": "SafehouseDisableDisguises",
+   "type": "boolean",
+   "default": true,
+   "group": "Safehouse"
+  },
+  {
+   "key": "MaxSafezoneSize",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 20000,
+   "group": null
+  },
+  {
+   "key": "AllowDestructionBySledgehammer",
+   "type": "boolean",
+   "default": true,
+   "group": "Other"
+  },
+  {
+   "key": "SledgehammerOnlyInSafehouse",
+   "type": "boolean",
+   "default": false,
+   "group": "Other"
+  },
+  {
+   "key": "War",
+   "type": "boolean",
+   "default": false,
+   "group": "War"
+  },
+  {
+   "key": "WarStartDelay",
+   "type": "integer",
+   "min": 60,
+   "max": 2147483647,
+   "default": 600,
+   "group": "War"
+  },
+  {
+   "key": "WarDuration",
+   "type": "integer",
+   "min": 60,
+   "max": 2147483647,
+   "default": 3600,
+   "group": "War"
+  },
+  {
+   "key": "WarSafehouseHitPoints",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 3,
+   "group": "War"
+  },
+  {
+   "key": "ServerPlayerID",
+   "type": "string",
+   "default": null,
+   "maxLength": -1,
+   "generated": true,
+   "group": "Players"
+  },
+  {
+   "key": "RCONPort",
+   "type": "integer",
+   "min": 0,
+   "max": 65535,
+   "default": 27015,
+   "group": "RCON"
+  },
+  {
+   "key": "RCONPassword",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "RCON"
+  },
+  {
+   "key": "DiscordEnable",
+   "type": "boolean",
+   "default": false,
+   "group": "Discord"
+  },
+  {
+   "key": "DiscordToken",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Discord"
+  },
+  {
+   "key": "DiscordChatChannel",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Discord"
+  },
+  {
+   "key": "DiscordLogChannel",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Discord"
+  },
+  {
+   "key": "DiscordCommandChannel",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Discord"
+  },
+  {
+   "key": "WebhookAddress",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "Password",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": "Details"
+  },
+  {
+   "key": "MaxAccountsPerUser",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "group": "Steam"
+  },
+  {
+   "key": "AllowCoop",
+   "type": "boolean",
+   "default": true,
+   "group": "Players"
+  },
+  {
+   "key": "SleepAllowed",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "SleepNeeded",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "KnockedDownAllowed",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "SneakModeHideFromOtherPlayers",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "UltraSpeedDoesnotAffectToAnimals",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "WorkshopItems",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "SteamScoreboard",
+   "type": "boolean",
+   "default": false,
+   "group": "Steam"
+  },
+  {
+   "key": "SteamVAC",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "UPnP",
+   "type": "boolean",
+   "default": true,
+   "group": "UPnP"
+  },
+  {
+   "key": "VoiceEnable",
+   "type": "boolean",
+   "default": true,
+   "group": "Voice"
+  },
+  {
+   "key": "VoiceMinDistance",
+   "type": "double",
+   "min": 0.0,
+   "max": 100000.0,
+   "default": 10.0,
+   "group": "Voice"
+  },
+  {
+   "key": "VoiceMaxDistance",
+   "type": "double",
+   "min": 0.0,
+   "max": 100000.0,
+   "default": 100.0,
+   "group": "Voice"
+  },
+  {
+   "key": "Voice3D",
+   "type": "boolean",
+   "default": true,
+   "group": "Voice"
+  },
+  {
+   "key": "SpeedLimit",
+   "type": "double",
+   "min": 10.0,
+   "max": 150.0,
+   "default": 70.0,
+   "group": "Vehicles"
+  },
+  {
+   "key": "LoginQueueEnabled",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "LoginQueueConnectTimeout",
+   "type": "integer",
+   "min": 20,
+   "max": 1200,
+   "default": 60,
+   "group": null
+  },
+  {
+   "key": "server_browser_announced_ip",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "PlayerRespawnWithSelf",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "PlayerRespawnWithOther",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "FastForwardMultiplier",
+   "type": "double",
+   "min": 1.0,
+   "max": 100.0,
+   "default": 40.0,
+   "group": "Other"
+  },
+  {
+   "key": "DisableSafehouseWhenOwnerConnected",
+   "type": "boolean",
+   "default": false,
+   "group": "Safehouse"
+  },
+  {
+   "key": "Faction",
+   "type": "boolean",
+   "default": true,
+   "group": "Faction"
+  },
+  {
+   "key": "FactionDaySurvivedToCreate",
+   "type": "integer",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "group": "Faction"
+  },
+  {
+   "key": "FactionPlayersRequiredForTag",
+   "type": "integer",
+   "min": 1,
+   "max": 2147483647,
+   "default": 1,
+   "group": "Faction"
+  },
+  {
+   "key": "DisableRadioStaff",
+   "type": "boolean",
+   "default": false,
+   "group": "Admin"
+  },
+  {
+   "key": "DisableRadioAdmin",
+   "type": "boolean",
+   "default": true,
+   "group": "Admin"
+  },
+  {
+   "key": "DisableRadioGM",
+   "type": "boolean",
+   "default": true,
+   "group": "Admin"
+  },
+  {
+   "key": "DisableRadioOverseer",
+   "type": "boolean",
+   "default": false,
+   "group": "Admin"
+  },
+  {
+   "key": "DisableRadioModerator",
+   "type": "boolean",
+   "default": false,
+   "group": "Admin"
+  },
+  {
+   "key": "DisableRadioInvisible",
+   "type": "boolean",
+   "default": true,
+   "group": "Admin"
+  },
+  {
+   "key": "ClientCommandFilter",
+   "type": "string",
+   "default": "-vehicle.*;+vehicle.damageWindow;+vehicle.fixPart;+vehicle.installPart;+vehicle.uninstallPart",
+   "maxLength": -1,
+   "group": "Admin"
+  },
+  {
+   "key": "ClientActionLogs",
+   "type": "string",
+   "default": "ISEnterVehicle;ISExitVehicle;ISTakeEngineParts;",
+   "maxLength": -1,
+   "group": "Admin"
+  },
+  {
+   "key": "PerkLogs",
+   "type": "boolean",
+   "default": true,
+   "group": "Admin"
+  },
+  {
+   "key": "ItemNumbersLimitPerContainer",
+   "type": "integer",
+   "min": 0,
+   "max": 9000,
+   "default": 0,
+   "group": "Loot"
+  },
+  {
+   "key": "BloodSplatLifespanDays",
+   "type": "integer",
+   "min": 0,
+   "max": 365,
+   "default": 0,
+   "group": null
+  },
+  {
+   "key": "AllowNonAsciiUsername",
+   "type": "boolean",
+   "default": false,
+   "group": "Other"
+  },
+  {
+   "key": "BanKickGlobalSound",
+   "type": "boolean",
+   "default": true,
+   "group": null
+  },
+  {
+   "key": "RemovePlayerCorpsesOnCorpseRemoval",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "TrashDeleteAll",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "PVPMeleeWhileHitReaction",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "MouseOverToSeeDisplayName",
+   "type": "boolean",
+   "default": true,
+   "group": "Players"
+  },
+  {
+   "key": "HidePlayersBehindYou",
+   "type": "boolean",
+   "default": true,
+   "group": "Players"
+  },
+  {
+   "key": "PVPMeleeDamageModifier",
+   "type": "double",
+   "min": 0.0,
+   "max": 500.0,
+   "default": 30.0,
+   "group": "PVP"
+  },
+  {
+   "key": "PVPFirearmDamageModifier",
+   "type": "double",
+   "min": 0.0,
+   "max": 500.0,
+   "default": 50.0,
+   "group": "PVP"
+  },
+  {
+   "key": "CarEngineAttractionModifier",
+   "type": "double",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 0.5,
+   "group": null
+  },
+  {
+   "key": "PlayerBumpPlayer",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "MapRemotePlayerVisibility",
+   "type": "integer",
+   "min": 1,
+   "max": 4,
+   "default": 1,
+   "group": "Players"
+  },
+  {
+   "key": "BackupsCount",
+   "type": "integer",
+   "min": 1,
+   "max": 300,
+   "default": 5,
+   "group": "Backups"
+  },
+  {
+   "key": "BackupsOnStart",
+   "type": "boolean",
+   "default": true,
+   "group": "Backups"
+  },
+  {
+   "key": "BackupsOnVersionChange",
+   "type": "boolean",
+   "default": true,
+   "group": "Backups"
+  },
+  {
+   "key": "BackupsPeriod",
+   "type": "integer",
+   "min": 0,
+   "max": 1500,
+   "default": 0,
+   "group": "Backups"
+  },
+  {
+   "key": "DisableVehicleTowing",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "DisableTrailerTowing",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "DisableBurntTowing",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "BadWordListFile",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "GoodWordListFile",
+   "type": "string",
+   "default": "",
+   "maxLength": -1,
+   "group": null
+  },
+  {
+   "key": "BadWordPolicy",
+   "type": "enum",
+   "count": 3,
+   "default": 3,
+   "group": null
+  },
+  {
+   "key": "BadWordReplacement",
+   "type": "string",
+   "default": "[HIDDEN]",
+   "maxLength": 16,
+   "group": null
+  },
+  {
+   "key": "AntiCheatSafety",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatSpeed",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatNoClip",
+   "type": "enum",
+   "count": 4,
+   "default": 4,
+   "group": null
+  },
+  {
+   "key": "AntiCheatHit",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatPacketException",
+   "type": "enum",
+   "count": 4,
+   "default": 4,
+   "group": null
+  },
+  {
+   "key": "AntiCheatPacketRate",
+   "type": "enum",
+   "count": 4,
+   "default": 3,
+   "group": null
+  },
+  {
+   "key": "AntiCheatPermission",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatXP",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatSafeHouse",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatPlayer",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "AntiCheatChecksum",
+   "type": "enum",
+   "count": 4,
+   "default": 2,
+   "group": null
+  },
+  {
+   "key": "MultiplayerStatisticsPeriod",
+   "type": "integer",
+   "min": 0,
+   "max": 10,
+   "default": 1,
+   "group": null
+  },
+  {
+   "key": "DisableScoreboard",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "HideAdminsInPlayerList",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "MaxPacketsPerSecond",
+   "type": "integer",
+   "min": 100,
+   "max": 1000,
+   "default": 300,
+   "group": null
+  },
+  {
+   "key": "ShowCoordinates",
+   "type": "boolean",
+   "default": false,
+   "group": "Players"
+  },
+  {
+   "key": "Seed",
+   "type": "string",
+   "default": null,
+   "maxLength": -1,
+   "generated": true,
+   "group": null
+  },
+  {
+   "key": "UsePhysicsHitReaction",
+   "type": "boolean",
+   "default": false,
+   "group": null
+  },
+  {
+   "key": "ChatMessageCharacterLimit",
+   "type": "integer",
+   "min": 64,
+   "max": 1024,
+   "default": 200,
+   "group": "Chat"
+  },
+  {
+   "key": "ChatMessageSlowModeTime",
+   "type": "integer",
+   "min": 1,
+   "max": 30,
+   "default": 3,
+   "group": "Chat"
+  }
+ ],
+ "sandbox": [
+  {
+   "key": "Zombies",
+   "type": "enum",
+   "tr": "ZombieCount",
+   "count": 6,
+   "default": 4,
+   "page": "Zombie"
+  },
+  {
+   "key": "Distribution",
+   "type": "enum",
+   "tr": "ZombieDistribution",
+   "count": 2,
+   "default": 1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieVoronoiNoise",
+   "type": "boolean",
+   "tr": "ZombieVoronoiNoise",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieRespawn",
+   "type": "enum",
+   "tr": "ZombieRespawn",
+   "count": 4,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieMigrate",
+   "type": "boolean",
+   "tr": "ZombieMigrate",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "DayLength",
+   "type": "enum",
+   "tr": "DayLength",
+   "count": 30,
+   "default": 4,
+   "page": "TimeOptions"
+  },
+  {
+   "key": "StartYear",
+   "type": "enum",
+   "tr": "StartYear",
+   "count": 100,
+   "default": 1,
+   "page": null
+  },
+  {
+   "key": "StartMonth",
+   "type": "enum",
+   "tr": "StartMonth",
+   "count": 12,
+   "default": 7,
+   "page": "TimeOptions"
+  },
+  {
+   "key": "StartDay",
+   "type": "enum",
+   "tr": "StartDay",
+   "count": 31,
+   "default": 23,
+   "page": "TimeOptions"
+  },
+  {
+   "key": "StartTime",
+   "type": "enum",
+   "tr": "StartTime",
+   "count": 9,
+   "default": 2,
+   "page": "TimeOptions"
+  },
+  {
+   "key": "DayNightCycle",
+   "type": "enum",
+   "tr": "DayNightCycle",
+   "count": 3,
+   "default": 1,
+   "page": "Meta"
+  },
+  {
+   "key": "ClimateCycle",
+   "type": "enum",
+   "tr": "ClimateCycle",
+   "count": 6,
+   "default": 1,
+   "page": "Meta"
+  },
+  {
+   "key": "FogCycle",
+   "type": "enum",
+   "tr": "FogCycle",
+   "count": 3,
+   "default": 1,
+   "page": "Meta"
+  },
+  {
+   "key": "WaterShut",
+   "type": "enum",
+   "tr": "WaterShut",
+   "count": 9,
+   "default": 2,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "ElecShut",
+   "type": "enum",
+   "tr": "ElecShut",
+   "count": 9,
+   "default": 2,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "AlarmDecay",
+   "type": "enum",
+   "tr": "AlarmDecay",
+   "count": 6,
+   "default": 2,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "WaterShutModifier",
+   "type": "integer",
+   "tr": "WaterShut",
+   "min": -1,
+   "max": 2147483647,
+   "default": 14,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "ElecShutModifier",
+   "type": "integer",
+   "tr": "ElecShut",
+   "min": -1,
+   "max": 2147483647,
+   "default": 14,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "AlarmDecayModifier",
+   "type": "integer",
+   "tr": "AlarmDecay",
+   "min": -1,
+   "max": 2147483647,
+   "default": 14,
+   "page": null
+  },
+  {
+   "key": "FoodLootNew",
+   "type": "double",
+   "tr": "FoodLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "LiteratureLootNew",
+   "type": "double",
+   "tr": "LiteratureLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "SkillBookLoot",
+   "type": "double",
+   "tr": "SkillBookLoot",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "RecipeResourceLoot",
+   "type": "double",
+   "tr": "RecipeResourceLoot",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "MedicalLootNew",
+   "type": "double",
+   "tr": "MedicalLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "SurvivalGearsLootNew",
+   "type": "double",
+   "tr": "SurvivalGearsLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "CannedFoodLootNew",
+   "type": "double",
+   "tr": "CannedFoodLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "WeaponLootNew",
+   "type": "double",
+   "tr": "WeaponLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "RangedWeaponLootNew",
+   "type": "double",
+   "tr": "RangedWeaponLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "AmmoLootNew",
+   "type": "double",
+   "tr": "AmmoLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "MechanicsLootNew",
+   "type": "double",
+   "tr": "MechanicsLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "OtherLootNew",
+   "type": "double",
+   "tr": "OtherLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "ClothingLootNew",
+   "type": "double",
+   "tr": "ClothingLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "ContainerLootNew",
+   "type": "double",
+   "tr": "ContainerLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "KeyLootNew",
+   "type": "double",
+   "tr": "KeyLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "MediaLootNew",
+   "type": "double",
+   "tr": "MediaLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "MementoLootNew",
+   "type": "double",
+   "tr": "MementoLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "CookwareLootNew",
+   "type": "double",
+   "tr": "CookwareLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "MaterialLootNew",
+   "type": "double",
+   "tr": "MaterialLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "FarmingLootNew",
+   "type": "double",
+   "tr": "FarmingLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "ToolLootNew",
+   "type": "double",
+   "tr": "ToolLootNew",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.6,
+   "page": "Loot"
+  },
+  {
+   "key": "RollsMultiplier",
+   "type": "double",
+   "tr": "RollsMultiplier",
+   "min": 0.1,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "Loot"
+  },
+  {
+   "key": "LootItemRemovalList",
+   "type": "string",
+   "tr": "LootItemRemovalList",
+   "default": "",
+   "page": "Loot"
+  },
+  {
+   "key": "RemoveStoryLoot",
+   "type": "boolean",
+   "tr": "RemoveStoryLoot",
+   "default": false,
+   "page": "Loot"
+  },
+  {
+   "key": "RemoveZombieLoot",
+   "type": "boolean",
+   "tr": "RemoveZombieLoot",
+   "default": false,
+   "page": "Loot"
+  },
+  {
+   "key": "ZombiePopLootEffect",
+   "type": "integer",
+   "tr": "ZombiePopLootEffect",
+   "min": 0,
+   "max": 20,
+   "default": 10,
+   "page": "Loot"
+  },
+  {
+   "key": "InsaneLootFactor",
+   "type": "double",
+   "tr": "InsaneLootFactor",
+   "min": 0.0,
+   "max": 0.2,
+   "default": 0.05,
+   "page": null
+  },
+  {
+   "key": "ExtremeLootFactor",
+   "type": "double",
+   "tr": "ExtremeLootFactor",
+   "min": 0.05,
+   "max": 0.6,
+   "default": 0.2,
+   "page": null
+  },
+  {
+   "key": "RareLootFactor",
+   "type": "double",
+   "tr": "RareLootFactor",
+   "min": 0.2,
+   "max": 1.0,
+   "default": 0.6,
+   "page": null
+  },
+  {
+   "key": "NormalLootFactor",
+   "type": "double",
+   "tr": "NormalLootFactor",
+   "min": 0.6,
+   "max": 2.0,
+   "default": 1.0,
+   "page": null
+  },
+  {
+   "key": "CommonLootFactor",
+   "type": "double",
+   "tr": "CommonLootFactor",
+   "min": 1.0,
+   "max": 3.0,
+   "default": 2.0,
+   "page": null
+  },
+  {
+   "key": "AbundantLootFactor",
+   "type": "double",
+   "tr": "AbundantLootFactor",
+   "min": 2.0,
+   "max": 4.0,
+   "default": 3.0,
+   "page": null
+  },
+  {
+   "key": "Temperature",
+   "type": "enum",
+   "tr": "WorldTemperature",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "Rain",
+   "type": "enum",
+   "tr": "RainAmount",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "ErosionSpeed",
+   "type": "enum",
+   "tr": "ErosionSpeed",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "ErosionDays",
+   "type": "integer",
+   "tr": "ErosionDays",
+   "min": -1,
+   "max": 36500,
+   "default": 0,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "Farming",
+   "type": "enum",
+   "tr": "FarmingSpeed",
+   "count": 5,
+   "default": 3,
+   "page": null
+  },
+  {
+   "key": "CompostTime",
+   "type": "enum",
+   "tr": "CompostTime",
+   "count": 8,
+   "default": 2,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "StatsDecrease",
+   "type": "enum",
+   "tr": "StatDecrease",
+   "count": 5,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "NatureAbundance",
+   "type": "enum",
+   "tr": "NatureAmount",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "Alarm",
+   "type": "enum",
+   "tr": "HouseAlarmFrequency",
+   "count": 6,
+   "default": 4,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "LockedHouses",
+   "type": "enum",
+   "tr": "LockedHouseFrequency",
+   "count": 6,
+   "default": 4,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "StarterKit",
+   "type": "boolean",
+   "tr": "StarterKit",
+   "default": false,
+   "page": "Character"
+  },
+  {
+   "key": "Nutrition",
+   "type": "boolean",
+   "tr": "Nutrition",
+   "default": false,
+   "page": "Character"
+  },
+  {
+   "key": "FoodRotSpeed",
+   "type": "enum",
+   "tr": "FoodSpoil",
+   "count": 5,
+   "default": 3,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FridgeFactor",
+   "type": "enum",
+   "tr": "FridgeEffect",
+   "count": 6,
+   "default": 3,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "SeenHoursPreventLootRespawn",
+   "type": "integer",
+   "tr": "SeenHoursPreventLootRespawn",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "page": "Loot"
+  },
+  {
+   "key": "HoursForLootRespawn",
+   "type": "integer",
+   "tr": "HoursForLootRespawn",
+   "min": 0,
+   "max": 2147483647,
+   "default": 0,
+   "page": "Loot"
+  },
+  {
+   "key": "MaxItemsForLootRespawn",
+   "type": "integer",
+   "tr": "MaxItemsForLootRespawn",
+   "min": 0,
+   "max": 2147483647,
+   "default": 5,
+   "page": "Loot"
+  },
+  {
+   "key": "ConstructionPreventsLootRespawn",
+   "type": "boolean",
+   "tr": "ConstructionPreventsLootRespawn",
+   "default": true,
+   "page": "Loot"
+  },
+  {
+   "key": "WorldItemRemovalList",
+   "type": "string",
+   "tr": "WorldItemRemovalList",
+   "default": "Base.Hat,Base.Glasses,Base.Dung_Turkey,Base.Dung_Chicken,Base.Dung_Cow,Base.Dung_Deer,Base.Dung_Mouse,Base.Dung_Pig,Base.Dung_Rabbit,Base.Dung_Rat,Base.Dung_Sheep",
+   "page": "WorldOptions"
+  },
+  {
+   "key": "HoursForWorldItemRemoval",
+   "type": "double",
+   "tr": "HoursForWorldItemRemoval",
+   "min": 0.0,
+   "max": 2147483647.0,
+   "default": 24.0,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "ItemRemovalListBlacklistToggle",
+   "type": "boolean",
+   "tr": "ItemRemovalListBlacklistToggle",
+   "default": false,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "TimeSinceApo",
+   "type": "enum",
+   "tr": "TimeSinceApo",
+   "count": 13,
+   "default": 1,
+   "page": "TimeOptions"
+  },
+  {
+   "key": "PlantResilience",
+   "type": "enum",
+   "tr": "PlantResilience",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "PlantAbundance",
+   "type": "enum",
+   "tr": "PlantAbundance",
+   "count": 5,
+   "default": 3,
+   "page": null
+  },
+  {
+   "key": "EndRegen",
+   "type": "enum",
+   "tr": "EnduranceRegen",
+   "count": 5,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "Helicopter",
+   "type": "enum",
+   "tr": "Helicopter",
+   "count": 4,
+   "default": 2,
+   "page": "Meta"
+  },
+  {
+   "key": "MetaEvent",
+   "type": "enum",
+   "tr": "MetaEvent",
+   "count": 3,
+   "default": 2,
+   "page": "Meta"
+  },
+  {
+   "key": "SleepingEvent",
+   "type": "enum",
+   "tr": "SleepingEvent",
+   "count": 3,
+   "default": 1,
+   "page": "Meta"
+  },
+  {
+   "key": "GeneratorFuelConsumption",
+   "type": "double",
+   "tr": "GeneratorFuelConsumption",
+   "min": 0.0,
+   "max": 100.0,
+   "default": 0.1,
+   "page": "Meta"
+  },
+  {
+   "key": "GeneratorSpawning",
+   "type": "enum",
+   "tr": "GeneratorSpawning",
+   "count": 7,
+   "default": 5,
+   "page": "Loot"
+  },
+  {
+   "key": "AnnotatedMapChance",
+   "type": "enum",
+   "tr": "AnnotatedMapChance",
+   "count": 6,
+   "default": 4,
+   "page": "Meta"
+  },
+  {
+   "key": "CharacterFreePoints",
+   "type": "integer",
+   "tr": "CharacterFreePoints",
+   "min": -100,
+   "max": 100,
+   "default": 0,
+   "page": "Character"
+  },
+  {
+   "key": "ConstructionBonusPoints",
+   "type": "enum",
+   "tr": "ConstructionBonusPoints",
+   "count": 5,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "NightDarkness",
+   "type": "enum",
+   "tr": "NightDarkness",
+   "count": 4,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "NightLength",
+   "type": "enum",
+   "tr": "NightLength",
+   "count": 5,
+   "default": 3,
+   "page": null
+  },
+  {
+   "key": "BoneFracture",
+   "type": "boolean",
+   "tr": "BoneFracture",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "InjurySeverity",
+   "type": "enum",
+   "tr": "InjurySeverity",
+   "count": 3,
+   "default": 2,
+   "page": "Character"
+  },
+  {
+   "key": "HoursForCorpseRemoval",
+   "type": "double",
+   "tr": "HoursForCorpseRemoval",
+   "min": -1.0,
+   "max": 2147483647.0,
+   "default": -1.0,
+   "page": "Meta"
+  },
+  {
+   "key": "DecayingCorpseHealthImpact",
+   "type": "enum",
+   "tr": "DecayingCorpseHealthImpact",
+   "count": 5,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "ZombieHealthImpact",
+   "type": "boolean",
+   "tr": "ZombieHealthImpact",
+   "default": false,
+   "page": "Meta"
+  },
+  {
+   "key": "BloodLevel",
+   "type": "enum",
+   "tr": "BloodLevel",
+   "count": 5,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "ClothingDegradation",
+   "type": "enum",
+   "tr": "ClothingDegradation",
+   "count": 4,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "FireSpread",
+   "type": "boolean",
+   "tr": "FireSpread",
+   "default": true,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "DaysForRottenFoodRemoval",
+   "type": "integer",
+   "tr": "DaysForRottenFoodRemoval",
+   "min": -1,
+   "max": 2147483647,
+   "default": -1,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "AllowExteriorGenerator",
+   "type": "boolean",
+   "tr": "AllowExteriorGenerator",
+   "default": true,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "MaxFogIntensity",
+   "type": "enum",
+   "tr": "MaxFogIntensity",
+   "count": 4,
+   "default": 1,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "MaxRainFxIntensity",
+   "type": "enum",
+   "tr": "MaxRainFxIntensity",
+   "count": 3,
+   "default": 1,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "EnableSnowOnGround",
+   "type": "boolean",
+   "tr": "EnableSnowOnGround",
+   "default": true,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "AttackBlockMovements",
+   "type": "boolean",
+   "tr": "AttackBlockMovements",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "SurvivorHouseChance",
+   "type": "enum",
+   "tr": "SurvivorHouseChance",
+   "count": 7,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "VehicleStoryChance",
+   "type": "enum",
+   "tr": "VehicleStoryChance",
+   "count": 7,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "ZoneStoryChance",
+   "type": "enum",
+   "tr": "ZoneStoryChance",
+   "count": 7,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "AllClothesUnlocked",
+   "type": "boolean",
+   "tr": "AllClothesUnlocked",
+   "default": false,
+   "page": "Character"
+  },
+  {
+   "key": "EnableTaintedWaterText",
+   "type": "boolean",
+   "tr": "EnableTaintedWaterText",
+   "default": true,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "EnableVehicles",
+   "type": "boolean",
+   "tr": "EnableVehicles",
+   "default": true,
+   "page": "Vehicle"
+  },
+  {
+   "key": "CarSpawnRate",
+   "type": "enum",
+   "tr": "CarSpawnRate",
+   "count": 5,
+   "default": 4,
+   "page": "Vehicle"
+  },
+  {
+   "key": "ZombieAttractionMultiplier",
+   "type": "double",
+   "tr": "ZombieAttractionMultiplier",
+   "min": 0.0,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "Vehicle"
+  },
+  {
+   "key": "VehicleEasyUse",
+   "type": "boolean",
+   "tr": "VehicleEasyUse",
+   "default": false,
+   "page": "Vehicle"
+  },
+  {
+   "key": "InitialGas",
+   "type": "enum",
+   "tr": "InitialGas",
+   "count": 6,
+   "default": 3,
+   "page": "Vehicle"
+  },
+  {
+   "key": "FuelStationGasInfinite",
+   "type": "boolean",
+   "tr": "FuelStationGasInfinite",
+   "default": false,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FuelStationGasMin",
+   "type": "double",
+   "tr": "FuelStationGasMin",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FuelStationGasMax",
+   "type": "double",
+   "tr": "FuelStationGasMax",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.7,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FuelStationGasEmptyChance",
+   "type": "integer",
+   "tr": "FuelStationGasEmptyChance",
+   "min": 0,
+   "max": 100,
+   "default": 20,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "LockedCar",
+   "type": "enum",
+   "tr": "LockedCar",
+   "count": 6,
+   "default": 4,
+   "page": "Vehicle"
+  },
+  {
+   "key": "CarGasConsumption",
+   "type": "double",
+   "tr": "CarGasConsumption",
+   "min": 0.0,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "Vehicle"
+  },
+  {
+   "key": "CarGeneralCondition",
+   "type": "enum",
+   "tr": "CarGeneralCondition",
+   "count": 5,
+   "default": 3,
+   "page": "Vehicle"
+  },
+  {
+   "key": "CarDamageOnImpact",
+   "type": "enum",
+   "tr": "CarDamageOnImpact",
+   "count": 5,
+   "default": 3,
+   "page": "Vehicle"
+  },
+  {
+   "key": "DamageToPlayerFromHitByACar",
+   "type": "enum",
+   "tr": "DamageToPlayerFromHitByACar",
+   "count": 5,
+   "default": 1,
+   "page": "Vehicle"
+  },
+  {
+   "key": "TrafficJam",
+   "type": "boolean",
+   "tr": "TrafficJam",
+   "default": true,
+   "page": "Vehicle"
+  },
+  {
+   "key": "CarAlarm",
+   "type": "enum",
+   "tr": "CarAlarmFrequency",
+   "count": 6,
+   "default": 4,
+   "page": "Vehicle"
+  },
+  {
+   "key": "PlayerDamageFromCrash",
+   "type": "boolean",
+   "tr": "PlayerDamageFromCrash",
+   "default": true,
+   "page": "Vehicle"
+  },
+  {
+   "key": "SirenShutoffHours",
+   "type": "double",
+   "tr": "SirenShutoffHours",
+   "min": 0.0,
+   "max": 168.0,
+   "default": 0.0,
+   "page": "Vehicle"
+  },
+  {
+   "key": "ChanceHasGas",
+   "type": "enum",
+   "tr": "ChanceHasGas",
+   "count": 3,
+   "default": 2,
+   "page": "Vehicle"
+  },
+  {
+   "key": "RecentlySurvivorVehicles",
+   "type": "enum",
+   "tr": "RecentlySurvivorVehicles",
+   "count": 4,
+   "default": 3,
+   "page": "Vehicle"
+  },
+  {
+   "key": "MultiHitZombies",
+   "type": "boolean",
+   "tr": "MultiHitZombies",
+   "default": false,
+   "page": "Character"
+  },
+  {
+   "key": "RearVulnerability",
+   "type": "enum",
+   "tr": "RearVulnerability",
+   "count": 3,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "SirenEffectsZombies",
+   "type": "boolean",
+   "tr": "SirenEffectsZombies",
+   "default": true,
+   "page": "Vehicle"
+  },
+  {
+   "key": "AnimalStatsModifier",
+   "type": "enum",
+   "tr": "AnimalStatsModifier",
+   "count": 6,
+   "default": 4,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalMetaStatsModifier",
+   "type": "enum",
+   "tr": "AnimalMetaStatsModifier",
+   "count": 6,
+   "default": 4,
+   "page": null
+  },
+  {
+   "key": "AnimalPregnancyTime",
+   "type": "enum",
+   "tr": "AnimalPregnancyTime",
+   "count": 6,
+   "default": 2,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalAgeModifier",
+   "type": "enum",
+   "tr": "AnimalAgeModifier",
+   "count": 6,
+   "default": 3,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalMilkIncModifier",
+   "type": "enum",
+   "tr": "AnimalMilkIncModifier",
+   "count": 6,
+   "default": 3,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalWoolIncModifier",
+   "type": "enum",
+   "tr": "AnimalWoolIncModifier",
+   "count": 6,
+   "default": 3,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalRanchChance",
+   "type": "enum",
+   "tr": "AnimalRanchChance",
+   "count": 7,
+   "default": 7,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalGrassRegrowTime",
+   "type": "integer",
+   "tr": "AnimalGrassRegrowTime",
+   "min": 1,
+   "max": 9999,
+   "default": 240,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalMetaPredator",
+   "type": "boolean",
+   "tr": "AnimalMetaPredator",
+   "default": false,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalMatingSeason",
+   "type": "boolean",
+   "tr": "AnimalMatingSeason",
+   "default": true,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalEggHatch",
+   "type": "enum",
+   "tr": "AnimalEggHatch",
+   "count": 6,
+   "default": 3,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalSoundAttractZombies",
+   "type": "boolean",
+   "tr": "AnimalSoundAttractZombies",
+   "default": false,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalTrackChance",
+   "type": "enum",
+   "tr": "AnimalTrackChance",
+   "count": 6,
+   "default": 4,
+   "page": "Animal"
+  },
+  {
+   "key": "AnimalPathChance",
+   "type": "enum",
+   "tr": "AnimalPathChance",
+   "count": 6,
+   "default": 4,
+   "page": "Animal"
+  },
+  {
+   "key": "MaximumRatIndex",
+   "type": "integer",
+   "tr": "MaximumRatIndex",
+   "min": 0,
+   "max": 50,
+   "default": 25,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "DaysUntilMaximumRatIndex",
+   "type": "integer",
+   "tr": "DaysUntilMaximumRatIndex",
+   "min": 0,
+   "max": 365,
+   "default": 90,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "MetaKnowledge",
+   "type": "enum",
+   "tr": "MetaKnowledge",
+   "count": 3,
+   "default": 3,
+   "page": "Meta"
+  },
+  {
+   "key": "SeeNotLearntRecipe",
+   "type": "boolean",
+   "tr": "SeeNotLearntRecipe",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "MaximumLootedBuildingRooms",
+   "type": "integer",
+   "tr": "MaximumLootedBuildingRooms",
+   "min": 0,
+   "max": 200,
+   "default": 50,
+   "page": "Loot"
+  },
+  {
+   "key": "EnablePoisoning",
+   "type": "enum",
+   "tr": "EnablePoisoning",
+   "count": 3,
+   "default": 1,
+   "page": "Character"
+  },
+  {
+   "key": "MaggotSpawn",
+   "type": "enum",
+   "tr": "MaggotSpawn",
+   "count": 3,
+   "default": 1,
+   "page": "Meta"
+  },
+  {
+   "key": "LightBulbLifespan",
+   "type": "double",
+   "tr": "LightBulbLifespan",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FishAbundance",
+   "type": "enum",
+   "tr": "FishAmount",
+   "count": 5,
+   "default": 3,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "LevelForMediaXPCutoff",
+   "type": "integer",
+   "tr": "LevelForMediaXPCutoff",
+   "min": 0,
+   "max": 10,
+   "default": 3,
+   "page": "Character"
+  },
+  {
+   "key": "LevelForDismantleXPCutoff",
+   "type": "integer",
+   "tr": "LevelForDismantleXPCutoff",
+   "min": 0,
+   "max": 10,
+   "default": 0,
+   "page": "Character"
+  },
+  {
+   "key": "BloodSplatLifespanDays",
+   "type": "integer",
+   "tr": "BloodSplatLifespanDays",
+   "min": 0,
+   "max": 365,
+   "default": 0,
+   "page": "Meta"
+  },
+  {
+   "key": "LiteratureCooldown",
+   "type": "integer",
+   "tr": "LiteratureCooldown",
+   "min": 1,
+   "max": 365,
+   "default": 90,
+   "page": "Character"
+  },
+  {
+   "key": "NegativeTraitsPenalty",
+   "type": "enum",
+   "tr": "NegativeTraitsPenalty",
+   "count": 4,
+   "default": 1,
+   "page": "Character"
+  },
+  {
+   "key": "MinutesPerPage",
+   "type": "double",
+   "tr": "MinutesPerPage",
+   "min": 0.0,
+   "max": 60.0,
+   "default": 2.0,
+   "page": "Character"
+  },
+  {
+   "key": "KillInsideCrops",
+   "type": "boolean",
+   "tr": "KillInsideCrops",
+   "default": true,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "PlantGrowingSeasons",
+   "type": "boolean",
+   "tr": "PlantGrowingSeasons",
+   "default": true,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "PlaceDirtAboveground",
+   "type": "boolean",
+   "tr": "PlaceDirtAboveground",
+   "default": false,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "FarmingSpeedNew",
+   "type": "double",
+   "tr": "FarmingSpeedNew",
+   "min": 0.1,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "FarmingAmountNew",
+   "type": "double",
+   "tr": "FarmingAmountNew",
+   "min": 0.1,
+   "max": 10.0,
+   "default": 1.0,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "MaximumLooted",
+   "type": "integer",
+   "tr": "MaximumLooted",
+   "min": 0,
+   "max": 200,
+   "default": 50,
+   "page": "Loot"
+  },
+  {
+   "key": "DaysUntilMaximumLooted",
+   "type": "integer",
+   "tr": "DaysUntilMaximumLooted",
+   "min": 0,
+   "max": 3650,
+   "default": 90,
+   "page": "Loot"
+  },
+  {
+   "key": "RuralLooted",
+   "type": "double",
+   "tr": "RuralLooted",
+   "min": 0.0,
+   "max": 2.0,
+   "default": 0.5,
+   "page": "Loot"
+  },
+  {
+   "key": "MaximumDiminishedLoot",
+   "type": "integer",
+   "tr": "MaximumDiminishedLoot",
+   "min": 0,
+   "max": 100,
+   "default": 0,
+   "page": "Loot"
+  },
+  {
+   "key": "DaysUntilMaximumDiminishedLoot",
+   "type": "integer",
+   "tr": "DaysUntilMaximumDiminishedLoot",
+   "min": 0,
+   "max": 3650,
+   "default": 3650,
+   "page": "Loot"
+  },
+  {
+   "key": "MuscleStrainFactor",
+   "type": "double",
+   "tr": "MuscleStrainFactor",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "DiscomfortFactor",
+   "type": "double",
+   "tr": "DiscomfortFactor",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "WoundInfectionFactor",
+   "type": "double",
+   "tr": "WoundInfectionFactor",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 0.0,
+   "page": "Character"
+  },
+  {
+   "key": "NoBlackClothes",
+   "type": "boolean",
+   "tr": "NoBlackClothes",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "EasyClimbing",
+   "type": "boolean",
+   "tr": "EasyClimbing",
+   "default": false,
+   "page": "Character"
+  },
+  {
+   "key": "MaximumFireFuelHours",
+   "type": "integer",
+   "tr": "MaximumFireFuelHours",
+   "min": 1,
+   "max": 168,
+   "default": 8,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "FirearmUseDamageChance",
+   "type": "enum",
+   "tr": "FirearmUseDamageChance",
+   "count": 3,
+   "default": 2,
+   "page": "Character"
+  },
+  {
+   "key": "FirearmNoiseMultiplier",
+   "type": "double",
+   "tr": "FirearmNoiseMultiplier",
+   "min": 0.2,
+   "max": 2.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "FirearmJamMultiplier",
+   "type": "double",
+   "tr": "FirearmJamMultiplier",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 0.0,
+   "page": "Character"
+  },
+  {
+   "key": "FirearmMoodleMultiplier",
+   "type": "double",
+   "tr": "FirearmMoodleMultiplier",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "FirearmWeatherMultiplier",
+   "type": "double",
+   "tr": "FirearmWeatherMultiplier",
+   "min": 0.0,
+   "max": 10.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "FirearmHeadGearEffect",
+   "type": "boolean",
+   "tr": "FirearmHeadGearEffect",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "ClayLakeChance",
+   "type": "double",
+   "tr": "ClayLakeChance",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.05,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "ClayRiverChance",
+   "type": "double",
+   "tr": "ClayRiverChance",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.05,
+   "page": "NatureOptions"
+  },
+  {
+   "key": "GeneratorTileRange",
+   "type": "integer",
+   "tr": "GeneratorTileRange",
+   "min": 1,
+   "max": 100,
+   "default": 20,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "GeneratorVerticalPowerRange",
+   "type": "integer",
+   "tr": "GeneratorVerticalPowerRange",
+   "min": 1,
+   "max": 15,
+   "default": 3,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "Basement.SpawnFrequency",
+   "type": "enum",
+   "tr": "BasementSpawnFrequency",
+   "count": 7,
+   "default": 4,
+   "page": "WorldOptions"
+  },
+  {
+   "key": "Map.AllowMiniMap",
+   "type": "boolean",
+   "tr": "AllowMiniMap",
+   "default": false,
+   "page": "Meta"
+  },
+  {
+   "key": "Map.AllowWorldMap",
+   "type": "boolean",
+   "tr": "AllowWorldMap",
+   "default": true,
+   "page": "Meta"
+  },
+  {
+   "key": "Map.MapAllKnown",
+   "type": "boolean",
+   "tr": "MapAllKnown",
+   "default": false,
+   "page": "Meta"
+  },
+  {
+   "key": "Map.MapNeedsLight",
+   "type": "boolean",
+   "tr": "MapNeedsLight",
+   "default": true,
+   "page": "Meta"
+  },
+  {
+   "key": "MultiplierConfig.Global",
+   "type": "double",
+   "tr": "Global",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.GlobalToggle",
+   "type": "boolean",
+   "tr": "GlobalToggle",
+   "default": true,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Fitness",
+   "type": "double",
+   "tr": "Fitness",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Strength",
+   "type": "double",
+   "tr": "Strength",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Sprinting",
+   "type": "double",
+   "tr": "Sprinting",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Lightfoot",
+   "type": "double",
+   "tr": "Lightfoot",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Nimble",
+   "type": "double",
+   "tr": "Nimble",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Sneak",
+   "type": "double",
+   "tr": "Sneak",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Axe",
+   "type": "double",
+   "tr": "Axe",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Blunt",
+   "type": "double",
+   "tr": "Blunt",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.SmallBlunt",
+   "type": "double",
+   "tr": "SmallBlunt",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.LongBlade",
+   "type": "double",
+   "tr": "LongBlade",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.SmallBlade",
+   "type": "double",
+   "tr": "SmallBlade",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Spear",
+   "type": "double",
+   "tr": "Spear",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Maintenance",
+   "type": "double",
+   "tr": "Maintenance",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Woodwork",
+   "type": "double",
+   "tr": "Woodwork",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Cooking",
+   "type": "double",
+   "tr": "Cooking",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Farming",
+   "type": "double",
+   "tr": "Farming",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Doctor",
+   "type": "double",
+   "tr": "Doctor",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Electricity",
+   "type": "double",
+   "tr": "Electricity",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.MetalWelding",
+   "type": "double",
+   "tr": "MetalWelding",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Mechanics",
+   "type": "double",
+   "tr": "Mechanics",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Tailoring",
+   "type": "double",
+   "tr": "Tailoring",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Aiming",
+   "type": "double",
+   "tr": "Aiming",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Reloading",
+   "type": "double",
+   "tr": "Reloading",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Fishing",
+   "type": "double",
+   "tr": "Fishing",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Trapping",
+   "type": "double",
+   "tr": "Trapping",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.PlantScavenging",
+   "type": "double",
+   "tr": "PlantScavenging",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.FlintKnapping",
+   "type": "double",
+   "tr": "FlintKnapping",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Masonry",
+   "type": "double",
+   "tr": "Masonry",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Pottery",
+   "type": "double",
+   "tr": "Pottery",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Carving",
+   "type": "double",
+   "tr": "Carving",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Husbandry",
+   "type": "double",
+   "tr": "Husbandry",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Tracking",
+   "type": "double",
+   "tr": "Tracking",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Blacksmith",
+   "type": "double",
+   "tr": "Blacksmith",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Butchering",
+   "type": "double",
+   "tr": "Butchering",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "MultiplierConfig.Glassmaking",
+   "type": "double",
+   "tr": "Glassmaking",
+   "min": 0.0,
+   "max": 1000.0,
+   "default": 1.0,
+   "page": "Character"
+  },
+  {
+   "key": "ZombieConfig.PopulationMultiplier",
+   "type": "double",
+   "tr": "PopulationMultiplier",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 0.65,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.PopulationStartMultiplier",
+   "type": "double",
+   "tr": "PopulationStartMultiplier",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 1.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.PopulationPeakMultiplier",
+   "type": "double",
+   "tr": "PopulationPeakMultiplier",
+   "min": 0.0,
+   "max": 4.0,
+   "default": 1.5,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.PopulationPeakDay",
+   "type": "integer",
+   "tr": "PopulationPeakDay",
+   "min": 1,
+   "max": 365,
+   "default": 28,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RespawnHours",
+   "type": "double",
+   "tr": "RespawnHours",
+   "min": 0.0,
+   "max": 8760.0,
+   "default": 72.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RespawnUnseenHours",
+   "type": "double",
+   "tr": "RespawnUnseenHours",
+   "min": 0.0,
+   "max": 8760.0,
+   "default": 16.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RespawnMultiplier",
+   "type": "double",
+   "tr": "RespawnMultiplier",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RedistributeHours",
+   "type": "double",
+   "tr": "RedistributeHours",
+   "min": 0.0,
+   "max": 8760.0,
+   "default": 12.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.FollowSoundDistance",
+   "type": "integer",
+   "tr": "FollowSoundDistance",
+   "min": 10,
+   "max": 1000,
+   "default": 100,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RallyGroupSize",
+   "type": "integer",
+   "tr": "RallyGroupSize",
+   "min": 0,
+   "max": 1000,
+   "default": 20,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RallyGroupSizeVariance",
+   "type": "integer",
+   "tr": "RallyGroupSizeVariance",
+   "min": 0,
+   "max": 100,
+   "default": 50,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RallyTravelDistance",
+   "type": "integer",
+   "tr": "RallyTravelDistance",
+   "min": 5,
+   "max": 50,
+   "default": 20,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RallyGroupSeparation",
+   "type": "integer",
+   "tr": "RallyGroupSeparation",
+   "min": 5,
+   "max": 25,
+   "default": 15,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.RallyGroupRadius",
+   "type": "integer",
+   "tr": "RallyGroupRadius",
+   "min": 1,
+   "max": 10,
+   "default": 3,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieConfig.ZombiesCountBeforeDelete",
+   "type": "integer",
+   "tr": "ZombiesCountBeforeDelete",
+   "min": 0,
+   "max": 5000,
+   "default": 300,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Speed",
+   "type": "enum",
+   "tr": "ZSpeed",
+   "count": 4,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.SprinterPercentage",
+   "type": "integer",
+   "tr": "ZSprinterPercentage",
+   "min": 0,
+   "max": 100,
+   "default": 33,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Strength",
+   "type": "enum",
+   "tr": "ZStrength",
+   "count": 4,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Toughness",
+   "type": "enum",
+   "tr": "ZToughness",
+   "count": 4,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Transmission",
+   "type": "enum",
+   "tr": "ZTransmission",
+   "count": 4,
+   "default": 1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Mortality",
+   "type": "enum",
+   "tr": "ZInfectionMortality",
+   "count": 7,
+   "default": 5,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Reanimate",
+   "type": "enum",
+   "tr": "ZReanimateTime",
+   "count": 6,
+   "default": 3,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Cognition",
+   "type": "enum",
+   "tr": "ZCognition",
+   "count": 4,
+   "default": 3,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.DoorOpeningPercentage",
+   "type": "integer",
+   "tr": "ZDoorOpeningPercentage",
+   "min": 0,
+   "max": 100,
+   "default": 33,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.CrawlUnderVehicle",
+   "type": "enum",
+   "tr": "ZCrawlUnderVehicle",
+   "count": 7,
+   "default": 5,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Memory",
+   "type": "enum",
+   "tr": "ZMemory",
+   "count": 6,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Sight",
+   "type": "enum",
+   "tr": "ZSight",
+   "count": 5,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.Hearing",
+   "type": "enum",
+   "tr": "ZHearing",
+   "count": 5,
+   "default": 2,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.SpottedLogic",
+   "type": "boolean",
+   "tr": "SpottedLogic",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ThumpNoChasing",
+   "type": "boolean",
+   "tr": "ThumpNoChasing",
+   "default": false,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ThumpOnConstruction",
+   "type": "boolean",
+   "tr": "ThumpOnConstruction",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ActiveOnly",
+   "type": "enum",
+   "tr": "ActiveOnly",
+   "count": 3,
+   "default": 1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.TriggerHouseAlarm",
+   "type": "boolean",
+   "tr": "TriggerHouseAlarm",
+   "default": false,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesDragDown",
+   "type": "boolean",
+   "tr": "ZombiesDragDown",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesCrawlersDragDown",
+   "type": "boolean",
+   "tr": "ZombiesCrawlersDragDown",
+   "default": false,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesFenceLunge",
+   "type": "boolean",
+   "tr": "ZombiesFenceLunge",
+   "default": true,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesArmorFactor",
+   "type": "double",
+   "tr": "ZombiesArmorFactor",
+   "min": 0.0,
+   "max": 100.0,
+   "default": 2.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesMaxDefense",
+   "type": "integer",
+   "tr": "ZombiesMaxDefense",
+   "min": 0,
+   "max": 100,
+   "default": 85,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ChanceOfAttachedWeapon",
+   "type": "integer",
+   "tr": "ChanceOfAttachedWeapon",
+   "min": 0,
+   "max": 100,
+   "default": 6,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.ZombiesFallDamage",
+   "type": "double",
+   "tr": "ZombiesFallDamage",
+   "min": 0.0,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.DisableFakeDead",
+   "type": "enum",
+   "tr": "DisableFakeDead",
+   "count": 3,
+   "default": 1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.PlayerSpawnZombieRemoval",
+   "type": "enum",
+   "tr": "ZSpawnRemoval",
+   "count": 4,
+   "default": 1,
+   "page": "Zombie"
+  },
+  {
+   "key": "ZombieLore.FenceThumpersRequired",
+   "type": "integer",
+   "tr": "FenceThumpersRequired",
+   "min": -1,
+   "max": 100,
+   "default": 50,
+   "page": "Meta"
+  },
+  {
+   "key": "ZombieLore.FenceDamageMultiplier",
+   "type": "double",
+   "tr": "FenceDamageMultiplier",
+   "min": 0.01,
+   "max": 100.0,
+   "default": 1.0,
+   "page": "Meta"
+  }
+ ]
+}

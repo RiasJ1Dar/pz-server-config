@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PZ Server Config</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="icon.png" alt=""><span data-t="title"></span></div>
+  <label class="field">
+    <span data-t="server"></span>
+    <select id="server"></select>
+  </label>
+  <div class="profile">
+    <span class="muted" data-t="profile"></span>
+    <code id="profile" class="path"></code>
+    <button id="pickProfile" class="link" data-t="profileChange"></button>
+    <button id="openFolder" class="link" data-t="profileOpen"></button>
+  </div>
+  <div class="spacer"></div>
+  <select id="lang" aria-label="Language"></select>
+  <button id="mcpBtn" class="ghost">MCP</button>
+  <button id="backupsBtn" class="ghost" data-t="backups"></button>
+  <button id="discard" class="ghost" data-t="discard" hidden></button>
+  <button id="save" class="primary" disabled></button>
+</header>
+<div id="banners"></div>
+<div class="layout">
+  <aside>
+    <input id="search" type="search" autocomplete="off">
+    <label class="check"><input id="changedOnly" type="checkbox"> <span data-t="changedOnly"></span></label>
+    <nav id="sections"></nav>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="toast" hidden></div>
+<dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="ghost" data-t="close"></button></form></dialog>
+<script src="app.js"></script>
+</body>
+</html>
