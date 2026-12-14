@@ -60,7 +60,11 @@ public sealed class MainWindow : Window
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
-        core.WebResourceRequested += (_, e) => Serve(core, e);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (new Uri(e.Request.Uri).AbsolutePath.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
+            else Serve(core, e);
+        };
         core.NavigationStarting += (_, e) =>
         {
             if (!e.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)) e.Cancel = true;
@@ -97,6 +101,23 @@ public sealed class MainWindow : Window
         await File.WriteAllTextAsync(script + ".result.json", result);
         _bridge.ForceClose = true;
         Close();
+    }
+
+    /// <summary>/map/&lt;level&gt;/&lt;x&gt;/&lt;y&gt;.png → a tile of the world picture, read off the UI thread.</summary>
+    private async void ServeTile(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        using var deferral = e.GetDeferral();
+        var parts = new Uri(e.Request.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        byte[]? png = null;
+        if (parts.Length == 4 && int.TryParse(parts[1], out var z) && int.TryParse(parts[2], out var x)
+            && int.TryParse(Path.GetFileNameWithoutExtension(parts[3]), out var y) && z >= 0 && x >= 0 && y >= 0)
+        {
+            try { png = await Task.Run(() => _bridge.Tile(z, x, y)); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException) { png = null; }
+        }
+        e.Response = png is null
+            ? core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "")
+            : core.Environment.CreateWebResourceResponse(new MemoryStream(png), 200, "OK", "Content-Type: image/png\nCache-Control: max-age=86400");
     }
 
     private static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)

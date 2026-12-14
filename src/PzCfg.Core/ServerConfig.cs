@@ -173,12 +173,17 @@ public static class Backups
 {
     public const int Keep = 100;
 
-    public static string Create(ServerConfig cfg, string reason)
+    /// <summary>Copies the server's files (and any extra files of its Server folder about to change) to a new backup folder.</summary>
+    public static string Create(ServerConfig cfg, string reason, IEnumerable<string>? extra = null)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         var dir = Path.Combine(cfg.BackupRoot, stamp + "-" + reason);
         Directory.CreateDirectory(dir);
-        foreach (var f in cfg.ServerFiles.Where(File.Exists))
+        var root = Path.GetFullPath(cfg.ServerDir) + Path.DirectorySeparatorChar;
+        var files = cfg.ServerFiles.Concat((extra ?? []).Where(f => Path.GetFullPath(f).StartsWith(root, StringComparison.OrdinalIgnoreCase)
+                                                                     && Path.GetDirectoryName(Path.GetFullPath(f)) + Path.DirectorySeparatorChar == root))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files.Where(File.Exists))
             File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), overwrite: false);
         Prune(cfg);
         return dir;
@@ -206,11 +211,14 @@ public static class Backups
         if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.Contains("..")) throw new ArgumentException("Bad backup id");
         var dir = Path.Combine(cfg.BackupRoot, id);
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException(id);
-        var before = Create(cfg, "before-restore");
-        var allowed = cfg.ServerFiles.ToDictionary(f => Path.GetFileName(f), f => f, StringComparer.OrdinalIgnoreCase);
-        foreach (var f in Directory.GetFiles(dir))
-            if (allowed.TryGetValue(Path.GetFileName(f), out var target))
-                ServerConfig.WriteAtomic(target, File.ReadAllBytes(f));
+        // Every file of a backup came from the server's Server folder and goes back there.
+        var files = Directory.GetFiles(dir)
+            .Where(f => Path.GetExtension(f) is ".ini" or ".lua")
+            .Select(f => (From: f, To: Path.Combine(cfg.ServerDir, Path.GetFileName(f))))
+            .ToList();
+        var before = Create(cfg, "before-restore", files.Select(f => f.To));
+        foreach (var (from, to) in files)
+            ServerConfig.WriteAtomic(to, File.ReadAllBytes(from));
         cfg.Reload();
         return before;
     }

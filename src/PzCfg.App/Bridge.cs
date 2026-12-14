@@ -70,6 +70,9 @@ public sealed class Bridge
         "restore" => Restore(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
         "dirty" => SetDirty(p["count"]!.GetValue<int>()),
         "copy" => Copy(p["text"]!.GetValue<string>()),
+        "spawns" => LoadSpawns(p["server"]!.GetValue<string>()),
+        "saveSpawns" => SaveSpawns(p),
+        "spawnPoints" => SpawnPoints(p),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
@@ -211,6 +214,62 @@ public sealed class Bridge
         var cfg = _ws.Open(server);
         var before = Backups.Restore(cfg, id);
         return new JsonObject { ["before"] = before, ["state"] = Load(server) };
+    }
+
+    private MapPyramid? _pyramid;
+
+    /// <summary>A tile of the world picture for the map page (served as https://pzcfg.app/map/…).</summary>
+    public byte[]? Tile(int level, int x, int y) => _pyramid?.Tile(level, x, y);
+
+    private JsonNode? LoadSpawns(string server)
+    {
+        var cfg = _ws.Open(server);
+        _pyramid = _ws.PyramidFor(cfg);
+        return ToNode(SpawnApi.State(_ws, cfg, _lang));
+    }
+
+    /// <summary>Points of map regions (file=) not yet in the regions file, so the map can show them before saving.</summary>
+    private JsonObject SpawnPoints(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        var mods = _ws.ModsFor(cfg);
+        var res = new JsonObject();
+        foreach (var f in p["files"]!.AsArray().Select(n => n!.GetValue<string>()).Distinct().Take(200))
+        {
+            var r = new SpawnRegion { Name = f, File = f };
+            var path = Spawns.ResolveGameFile(f, _ws.GameDir, mods);
+            r.Source = path ?? f;
+            if (path is null || !File.Exists(path)) r.Error = "notFound";
+            else
+            {
+                try { r.Professions = Spawns.ReadPoints(File.ReadAllText(path)); }
+                catch (Exception ex) when (ex is MoonSharp.Interpreter.InterpreterException or FormatException) { r.Error = ex.Message; }
+            }
+            res[f] = ToNode(SpawnApi.View(r, true));
+        }
+        return res;
+    }
+
+    private JsonObject SaveSpawns(JsonObject p)
+    {
+        var server = p["server"]!.GetValue<string>();
+        var cfg = _ws.Open(server);
+        var input = p["regions"].Deserialize<List<SpawnRegionInput>>(Catalog.Json) ?? [];
+        var current = Spawns.Load(cfg, _ws.GameDir, _ws.ModsFor(cfg));
+        var r = Spawns.Save(cfg, SpawnApi.FromInput(cfg, input, current));
+        var res = new JsonObject
+        {
+            ["ok"] = r.Ok,
+            ["backup"] = r.BackupDir,
+            ["written"] = ToNode(r.Written),
+            ["errors"] = new JsonArray(r.Errors.Select(e => (JsonNode)new JsonObject
+            {
+                ["region"] = e.Region,
+                ["message"] = Texts.Error(new ValueError(e.Code, e.Args.Select(a => Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToArray())),
+            }).ToArray()),
+        };
+        if (r.Ok) res["state"] = LoadSpawns(server);
+        return res;
     }
 
     private JsonNode? SetDirty(int count)

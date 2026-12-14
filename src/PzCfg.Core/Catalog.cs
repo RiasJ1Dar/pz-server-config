@@ -217,6 +217,7 @@ public sealed class Workspace
     {
         ProfileDir = dir;
         _translations.Clear();
+        _mods.Clear();
     }
 
     /// <summary>Game texts plus those of the server's enabled mods (Mods= in the .ini), in load order.</summary>
@@ -225,6 +226,19 @@ public sealed class Workspace
         var modList = cfg?.Ini.Get("Mods") ?? "";
         var cacheKey = gameLang + "|" + modList;
         if (_translations.TryGetValue(cacheKey, out var t)) return t;
+        var mods = ModsFor(cfg);
+        t = Translations.Load(GameDir, mods, gameLang);
+        _translations[cacheKey] = t;
+        return t;
+    }
+
+    private readonly Dictionary<string, IReadOnlyList<ModInfo>> _mods = new();
+
+    /// <summary>The server's enabled mods (Mods= in the .ini) that are installed, in load order.</summary>
+    public IReadOnlyList<ModInfo> ModsFor(ServerConfig? cfg)
+    {
+        var modList = cfg?.Ini.Get("Mods") ?? "";
+        if (_mods.TryGetValue(modList, out var cached)) return cached;
         var ids = modList.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(x => x.TrimStart('\\'))
             .ToList();
@@ -245,9 +259,21 @@ public sealed class Workspace
                 mods = [];
             }
         }
-        t = Translations.Load(GameDir, mods, gameLang);
-        _translations[cacheKey] = t;
-        return t;
+        _mods[modList] = mods;
+        return mods;
+    }
+
+    private readonly Dictionary<string, MapPyramid?> _pyramids = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The world picture for a server's maps; opened once and kept.</summary>
+    public MapPyramid? PyramidFor(ServerConfig cfg)
+    {
+        foreach (var (path, map) in MapPyramid.Candidates(GameDir, ModsFor(cfg), cfg.Ini.Get("Map")))
+        {
+            if (!_pyramids.TryGetValue(path, out var p)) _pyramids[path] = p = MapPyramid.TryOpen(path, map);
+            if (p is not null) return p;
+        }
+        return null;
     }
 
     public Catalog CatalogFor(ServerConfig? cfg, string lang)

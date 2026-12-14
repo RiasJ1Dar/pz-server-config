@@ -1,0 +1,682 @@
+'use strict';
+
+// Spawn map: the world picture (tiles from the game's spawnSelectImagePyramid.zip), spawn regions and their points.
+// Coordinates are world squares; the picture maps bounds [x0,y0,x1,y1] onto width × height pixels at level 0.
+(() => {
+  const { S, call, t, el, icon, toast, guard, updateSave, $ } = window.App;
+
+  const PALETTE = ['#f59e0b', '#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#fb923c', '#facc15', '#818cf8', '#2dd4bf', '#e879f9', '#a3e635', '#fda4af'];
+  const OWN = '#22c55e';
+
+  const M = {
+    server: null, stale: true, state: null, regions: [], original: null,
+    sel: -1, prof: '', editProf: 'unemployed', adding: false, selPt: null, hidden: new Set(),
+    view: null, tiles: new Map(), drag: null, hover: null,
+  };
+
+  // ---------- helpers ----------
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const colorOf = i => (M.regions[i]?.editable ? OWN : PALETTE[i % PALETTE.length]);
+  const kindLabel = r => r.file ? t('regionMap') : r.inline ? t('regionInline') : t('regionOwn');
+  const profName = id => M.state?.professions.find(p => p.id === id)?.name ?? id;
+
+  function dirty(on = true) {
+    S.spawnDirty = on;
+    updateSave();
+  }
+
+  // ---------- loading ----------
+  async function load(force = false) {
+    if (!S.server) { M.state = null; renderSide(); draw(); return; }
+    if (!force && !M.stale && M.server === S.server) return;
+    const st = await guard(() => call('spawns', { server: S.server }));
+    if (!st) return;
+    apply(st);
+  }
+
+  function apply(st) {
+    const sameServer = M.server === st.server;
+    M.server = st.server;
+    M.state = st;
+    M.regions = clone(st.regions);
+    M.original = JSON.stringify(slim(M.regions));
+    M.stale = false;
+    if (!sameServer) { M.sel = -1; M.hidden.clear(); M.view = null; M.prof = ''; }
+    if (M.sel >= M.regions.length) M.sel = -1;
+    M.selPt = null;
+    M.adding = false;
+    dirty(false);
+    clearTiles();
+    renderSide();
+    if (!M.view) fit(); else draw();
+  }
+
+  function slim(regions) {
+    return regions.map(r => ({
+      name: r.name, file: r.file ?? null, serverFile: r.serverFile ?? null, inline: !!r.inline,
+      professions: r.editable ? r.professions.map(p => ({ name: p.name, points: p.points })) : null,
+    }));
+  }
+
+  function touched() {
+    dirty(JSON.stringify(slim(M.regions)) !== M.original);
+  }
+
+  // ---------- view (pan & zoom) ----------
+  const mapEl = () => $('map');
+
+  function worldBounds() {
+    const pts = allPoints(true);
+    if (pts.length) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+      const pad = Math.max(150, (x1 - x0) * .08, (y1 - y0) * .08);
+      return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+    }
+    const b = M.state?.map?.bounds;
+    return b ? [b[0], b[1], b[2], b[3]] : [0, 0, 20000, 16000];
+  }
+
+  function fit(bounds) {
+    const r = mapEl().getBoundingClientRect();
+    if (r.width < 10) { M.view = null; return; }
+    const [x0, y0, x1, y1] = bounds ?? worldBounds();
+    const scale = Math.min(r.width / Math.max(1, x1 - x0), r.height / Math.max(1, y1 - y0));
+    M.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(Math.max(scale, 0.01), 16) };
+    draw();
+  }
+
+  function toScreen(x, y) {
+    const r = mapEl().getBoundingClientRect();
+    return [(x - M.view.cx) * M.view.scale + r.width / 2, (y - M.view.cy) * M.view.scale + r.height / 2];
+  }
+  function toWorld(sx, sy) {
+    const r = mapEl().getBoundingClientRect();
+    return [(sx - r.width / 2) / M.view.scale + M.view.cx, (sy - r.height / 2) / M.view.scale + M.view.cy];
+  }
+  function zoomAt(factor, sx, sy) {
+    if (!M.view) return;
+    const [wx, wy] = toWorld(sx, sy);
+    M.view.scale = Math.min(Math.max(M.view.scale * factor, 0.01), 16);
+    const [nx, ny] = toWorld(sx, sy);
+    M.view.cx += wx - nx;
+    M.view.cy += wy - ny;
+    draw();
+  }
+
+  // ---------- tiles ----------
+  function clearTiles() {
+    M.tiles.clear();
+    $('tiles').replaceChildren();
+  }
+
+  function drawTiles() {
+    const info = M.state?.map;
+    const box = $('tiles');
+    if (!info || !M.view) { box.replaceChildren(); M.tiles.clear(); return; }
+    const r = mapEl().getBoundingClientRect();
+    const k = info.width / (info.bounds[2] - info.bounds[0]); // picture pixels per world square
+    const s = M.view.scale / k;                               // screen pixels per picture pixel
+    const want = new Set();
+    const place = (level) => {
+      const f = 2 ** level;                    // picture pixels per tile pixel at this level
+      const span = info.tile * f;               // picture pixels covered by one tile
+      const [wx0, wy0] = toWorld(0, 0);
+      const [wx1, wy1] = toWorld(r.width, r.height);
+      const px0 = (wx0 - info.bounds[0]) * k, py0 = (wy0 - info.bounds[1]) * k;
+      const px1 = (wx1 - info.bounds[0]) * k, py1 = (wy1 - info.bounds[1]) * k;
+      const maxX = Math.ceil(info.width / span) - 1, maxY = Math.ceil(info.height / span) - 1;
+      const tx0 = Math.max(0, Math.floor(px0 / span)), ty0 = Math.max(0, Math.floor(py0 / span));
+      const tx1 = Math.min(maxX, Math.floor(px1 / span)), ty1 = Math.min(maxY, Math.floor(py1 / span));
+      if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 400) return;
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        const key = `${level}/${tx}/${ty}`;
+        want.add(key);
+        let img = M.tiles.get(key);
+        if (!img) {
+          img = new Image();
+          img.alt = '';
+          img.decoding = 'async';
+          img.onerror = () => { img.style.visibility = 'hidden'; };
+          img.src = `map/${key}.png`;
+          img.style.zIndex = String(100 - level);
+          M.tiles.set(key, img);
+          box.append(img);
+        }
+        const wx = info.bounds[0] + tx * span / k, wy = info.bounds[1] + ty * span / k;
+        const [sx, sy] = toScreen(wx, wy);
+        const size = span * s;
+        img.style.transform = `translate(${sx}px, ${sy}px)`;
+        img.style.width = img.style.height = `${size + 0.6}px`;
+      }
+    };
+    const top = info.levels - 1;
+    const best = Math.max(0, Math.min(top, Math.floor(-Math.log2(Math.max(s, 1e-6)))));
+    place(top);                       // a coarse layer under everything, so there are no holes while tiles load
+    if (best !== top) place(best);
+    for (const [key, img] of M.tiles) if (!want.has(key)) { img.remove(); M.tiles.delete(key); }
+  }
+
+  // ---------- points ----------
+  function regionPoints(r, prof) {
+    if (!r.professions) return [];
+    if (prof) {
+      const p = r.professions.find(x => x.name === prof) ?? r.professions.find(x => x.name === 'unemployed');
+      return p ? p.points.map((a, i) => ({ x: a[0], y: a[1], z: a[2] ?? 0, prof: p.name, i })) : [];
+    }
+    const seen = new Set();
+    const out = [];
+    for (const p of r.professions) p.points.forEach((a, i) => {
+      const key = a[0] + ',' + a[1] + ',' + (a[2] ?? 0);
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ x: a[0], y: a[1], z: a[2] ?? 0, prof: p.name, i });
+    });
+    return out;
+  }
+
+  function allPoints(visibleOnly) {
+    const out = [];
+    M.regions.forEach((r, ri) => {
+      if (visibleOnly && M.hidden.has(ri)) return;
+      for (const p of regionPoints(r, M.prof)) out.push({ ...p, ri });
+    });
+    return out;
+  }
+
+  function editPoints() {
+    const r = M.regions[M.sel];
+    if (!r?.editable) return [];
+    const p = r.professions.find(x => x.name === M.editProf);
+    return p ? p.points.map((a, i) => ({ x: a[0], y: a[1], z: a[2] ?? 0, i, ri: M.sel, prof: p.name })) : [];
+  }
+
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function drawPoints() {
+    const cv = $('pts');
+    const r = mapEl().getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * dpr);
+    cv.height = Math.round(r.height * dpr);
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, r.width, r.height);
+    if (!M.view || !M.state) return;
+    const info = M.state.map;
+    if (!info) drawGrid(g, r);
+    const ring = css('--surface') || '#111';
+    const rad = Math.max(3.5, Math.min(7, 2.5 + M.view.scale * 4));
+    M.regions.forEach((reg, ri) => {
+      if (M.hidden.has(ri) || (ri === M.sel && reg.editable)) return;
+      const color = colorOf(ri);
+      const dim = M.sel >= 0 && M.sel !== ri;
+      g.globalAlpha = dim ? .45 : 1;
+      for (const p of regionPoints(reg, M.prof)) {
+        const [x, y] = toScreen(p.x, p.y);
+        if (x < -10 || y < -10 || x > r.width + 10 || y > r.height + 10) continue;
+        g.beginPath();
+        g.arc(x, y, rad, 0, Math.PI * 2);
+        g.fillStyle = color;
+        g.fill();
+        g.lineWidth = 1.5;
+        g.strokeStyle = ring;
+        g.stroke();
+      }
+    });
+    g.globalAlpha = 1;
+    // The selected own region: bigger squares, the selected point ringed.
+    for (const p of editPoints()) {
+      const [x, y] = toScreen(p.x, p.y);
+      const sel = M.selPt && M.selPt.i === p.i;
+      const hov = M.hover && M.hover.i === p.i && M.hover.ri === p.ri;
+      const h = sel || hov ? 8 : 6.5;
+      g.beginPath();
+      g.rect(x - h, y - h, h * 2, h * 2);
+      g.fillStyle = OWN;
+      g.fill();
+      g.lineWidth = sel ? 3 : 2;
+      g.strokeStyle = sel ? '#ffffff' : ring;
+      g.stroke();
+    }
+    // SpawnPoint option: every player spawns there.
+    const sp = parseSpawnPoint();
+    if (sp) {
+      const [x, y] = toScreen(sp[0], sp[1]);
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.PI / 4);
+      g.fillStyle = '#ef4444';
+      g.fillRect(-8, -8, 16, 16);
+      g.lineWidth = 2.5;
+      g.strokeStyle = '#ffffff';
+      g.strokeRect(-8, -8, 16, 16);
+      g.restore();
+    }
+  }
+
+  function drawGrid(g, r) {
+    // No picture: 256-square cells (the B42 cell size) as a faint grid.
+    const step = 256 * M.view.scale;
+    if (step < 12) return;
+    g.strokeStyle = css('--line');
+    g.lineWidth = 1;
+    const [wx0, wy0] = toWorld(0, 0);
+    for (let x = Math.floor(wx0 / 256) * 256; ; x += 256) { const [sx] = toScreen(x, 0); if (sx > r.width) break; g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, r.height); g.stroke(); }
+    for (let y = Math.floor(wy0 / 256) * 256; ; y += 256) { const [, sy] = toScreen(0, y); if (sy > r.height) break; g.beginPath(); g.moveTo(0, sy); g.lineTo(r.width, sy); g.stroke(); }
+  }
+
+  function parseSpawnPoint() {
+    // Same rule as the server (SpawnPoints.parseServerSpawnPoint): exactly x,y,z; ignored when x and y are both 0.
+    const v = (M.state?.spawnPoint ?? '').split(',').map(x => Number(x.trim()));
+    if (v.length !== 3 || v.some(x => !Number.isInteger(x)) || (v[0] === 0 && v[1] === 0)) return null;
+    return v;
+  }
+
+  let raf = 0;
+  function draw() {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; drawTiles(); drawPoints(); renderNote(); });
+  }
+
+  function renderNote() {
+    const n = $('mapNote');
+    const sp = parseSpawnPoint();
+    const msg = sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map ? t('noMapImage') : '');
+    n.textContent = msg;
+    n.hidden = !msg;
+  }
+
+  function hit(sx, sy) {
+    let best = null, bd = 12 * 12;
+    for (const p of editPoints()) {
+      const [x, y] = toScreen(p.x, p.y);
+      const d = (x - sx) ** 2 + (y - sy) ** 2;
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  // ---------- editing ----------
+  function currentList(create = false) {
+    const r = M.regions[M.sel];
+    if (!r?.editable) return null;
+    let p = r.professions.find(x => x.name === M.editProf);
+    if (!p && create) { p = { name: M.editProf, points: [] }; r.professions.push(p); }
+    return p;
+  }
+
+  function addPoint(wx, wy) {
+    const list = currentList(true);
+    if (!list) return;
+    list.points.push([Math.round(wx), Math.round(wy), 0]);
+    M.selPt = { i: list.points.length - 1 };
+    afterEdit();
+  }
+
+  function deleteSelected() {
+    const list = currentList();
+    if (!list || !M.selPt) return;
+    list.points.splice(M.selPt.i, 1);
+    M.selPt = null;
+    afterEdit();
+  }
+
+  function afterEdit() {
+    const r = M.regions[M.sel];
+    if (r) r.count = (r.professions ?? []).reduce((a, p) => a + p.points.length, 0);
+    touched();
+    renderSide();
+    draw();
+  }
+
+  function newOwnRegion() {
+    const base = M.state.defaultServerFile;
+    const used = new Set(M.regions.map(r => (r.serverFile ?? '').toLowerCase()));
+    let file = base, n = 2;
+    while (used.has(file.toLowerCase())) file = base.replace(/\.lua$/i, `${n++}.lua`);
+    const center = M.view ? [Math.round(M.view.cx), Math.round(M.view.cy), 0] : [10000, 10000, 0];
+    M.regions.push({
+      name: M.server + (n > 2 ? ' ' + (n - 1) : ''), file: null, serverFile: file, inline: false, editable: true,
+      source: null, error: null, count: 1, professions: [{ name: 'unemployed', points: [center] }],
+    });
+    M.sel = M.regions.length - 1;
+    M.editProf = 'unemployed';
+    M.selPt = { i: 0 };
+    M.adding = true;
+    afterEdit();
+    document.querySelector('#mapSide .sel-panel')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function createFromMaps() {
+    const maps = (M.state.mapList ?? '').split(';').map(s => s.trim()).filter(Boolean);
+    const avail = M.state.available;
+    const list = maps.map(m => avail.find(a => a.name === m)).filter(Boolean);
+    for (const a of (list.length ? list : avail)) addMapRegion(a, false);
+    afterEdit();
+  }
+
+  function addMapRegion(a, refresh = true) {
+    M.regions.push({ name: a.name, file: a.file, serverFile: null, inline: false, editable: false, source: null, error: null, count: 0, professions: null, pendingLoad: true });
+    if (refresh) afterEdit();
+  }
+
+  // ---------- side panel ----------
+  function renderSide() {
+    const side = $('mapSide');
+    side.replaceChildren();
+    if (!M.state) { side.append(el('div', { class: 'empty', text: t('mapNoServer') })); return; }
+    const st = M.state;
+
+    // Regions
+    const head = el('div', { class: 'panel' },
+      el('h3', {}, t('mapTitle'), el('span', { class: 'muted', text: t('regionsCount', M.regions.length) })),
+      el('code', { class: 'path', title: st.path, text: st.path }));
+    if (st.error) head.append(el('div', { class: 'banner err', text: t('regionsBroken', st.error) }));
+    else if (!st.exists && !M.regions.length) {
+      head.append(el('p', { class: 'hint', text: t('mapFileMissing') }));
+      head.append(el('button', { class: 'btn sm', type: 'button', text: t('mapCreate'), onclick: createFromMaps }));
+    }
+    const ul = el('ul', { class: 'regions', role: 'listbox', 'aria-label': t('mapTitle') });
+    M.regions.forEach((r, i) => {
+      const meta = r.error ? el('div', { class: 'meta', text: r.error === 'notFound' ? t('regionNotFound') : t('regionError', r.error) }) : null;
+      const hidden = M.hidden.has(i);
+      const acts = el('div', { class: 'acts' },
+        actBtn(hidden ? 'eye-off' : 'eye', hidden ? t('show') : t('hide'), () => { hidden ? M.hidden.delete(i) : M.hidden.add(i); renderSide(); draw(); }),
+        actBtn('up', t('moveUp'), () => move(i, -1), i === 0),
+        actBtn('down', t('moveDown'), () => move(i, 1), i === M.regions.length - 1),
+        actBtn('x', t('remove'), () => removeRegion(i)));
+      const li = el('li', {
+        class: 'region' + (i === M.sel ? ' sel' : '') + (hidden ? ' off' : ''), role: 'option', tabindex: '0',
+        'aria-selected': i === M.sel ? 'true' : 'false',
+        onclick: e => { if (!e.target.closest('.acts')) select(i, true); },
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i, true); } },
+      }, el('span', { class: 'sw', style: `background:${colorOf(i)}` }),
+        el('span', { class: 'nm', title: `${r.name} — ${kindLabel(r)}` }, r.name, r.editable ? el('span', { class: 'kind own', text: kindLabel(r) }) : null),
+        el('span', { class: 'cnt', title: t('pointsOf', r.count), text: r.pendingLoad ? '…' : String(r.count) }), acts, meta);
+      ul.append(li);
+    });
+    head.append(ul);
+
+    const inList = new Set(M.regions.filter(r => r.file).map(r => r.file.toLowerCase()));
+    const avail = st.available.filter(a => !inList.has(a.file.toLowerCase()));
+    const addRow = el('div', { class: 'row' });
+    if (avail.length) {
+      const sel = el('select', { 'aria-label': t('regionAdd') },
+        el('option', { value: '', text: t('regionAdd') }),
+        avail.map(a => el('option', { value: a.file, text: a.source === 'game' ? a.name : `${a.name} (${a.source})` })));
+      sel.addEventListener('change', () => {
+        const a = avail.find(x => x.file === sel.value);
+        if (a) { addMapRegion(a); reloadPointsSoon(); }
+      });
+      addRow.append(sel);
+    }
+    addRow.append(el('button', { class: 'btn sm', type: 'button', onclick: newOwnRegion }, icon('plus'), t('regionNew')));
+    head.append(addRow);
+    side.append(head);
+
+    // Selected region
+    const r = M.regions[M.sel];
+    if (r) side.append(r.editable ? editorPanel(r) : el('div', { class: 'panel sel-panel' }, el('h3', { text: r.name }), el('p', { class: 'hint', text: t('mapRegionHint') }),
+      r.source ? el('code', { class: 'path', title: r.source, text: r.source }) : null));
+
+    // Filter
+    const filt = el('select', { 'aria-label': t('profession'), onchange: e => { M.prof = e.target.value; draw(); } },
+      el('option', { value: '', text: t('allProfessions') }),
+      st.professions.map(p => el('option', { value: p.id, text: p.name })));
+    filt.value = M.prof;
+    side.append(el('div', { class: 'panel' },
+      el('label', { class: 'stack' }, t('profession'), filt),
+      el('p', { class: 'hint', text: t('unemployedHint', `${profName('unemployed')} (unemployed)`) })));
+
+    side.append(el('p', { class: 'hint', style: 'margin:0 4px', text: t('mapHint') }));
+  }
+
+  function actBtn(name, label, fn, disabled = false) {
+    const b = el('button', { class: 'btn ghost icon', type: 'button', title: label, 'aria-label': label, disabled }, icon(name));
+    b.addEventListener('click', e => { e.stopPropagation(); fn(); });
+    return b;
+  }
+
+  function editorPanel(r) {
+    const p = el('div', { class: 'panel sel-panel' });
+    const name = el('input', { type: 'text', value: r.name, 'aria-label': t('regionName'), oninput: e => { r.name = e.target.value; touched(); } });
+    name.addEventListener('change', renderSide);
+    p.append(el('label', { class: 'stack' }, t('regionName'), name));
+    if (r.serverFile) p.append(el('label', { class: 'stack' }, t('serverFileLabel'), el('code', { class: 'path', title: r.serverFile, text: r.serverFile })));
+
+    const profs = el('select', { 'aria-label': t('profession') },
+      r.professions.map(x => el('option', { value: x.name, text: `${profName(x.name)} — ${x.points.length}` })));
+    if (!r.professions.some(x => x.name === M.editProf)) M.editProf = r.professions[0]?.name ?? 'unemployed';
+    profs.value = M.editProf;
+    profs.addEventListener('change', () => { M.editProf = profs.value; M.selPt = null; renderSide(); draw(); });
+    const others = M.state.professions.filter(x => !r.professions.some(y => y.name === x.id));
+    const add = el('select', { 'aria-label': t('addProfession') }, el('option', { value: '', text: t('addProfession') }),
+      others.map(x => el('option', { value: x.id, text: x.name })));
+    add.addEventListener('change', () => {
+      if (!add.value) return;
+      const cur = currentList();
+      r.professions.push({ name: add.value, points: cur ? clone(cur.points) : [] });
+      M.editProf = add.value;
+      afterEdit();
+    });
+    p.append(el('label', { class: 'stack' }, t('profession'), el('div', { class: 'row' }, profs,
+      actBtn('x', t('removeProfession'), () => {
+        if (M.editProf === 'unemployed') return;
+        r.professions = r.professions.filter(x => x.name !== M.editProf);
+        M.editProf = 'unemployed';
+        M.selPt = null;
+        afterEdit();
+      }, M.editProf === 'unemployed'))));
+    if (others.length) p.append(add);
+
+    const adding = el('input', { type: 'checkbox', checked: M.adding });
+    adding.addEventListener('change', () => { M.adding = adding.checked; mapEl().classList.toggle('adding', M.adding); });
+    p.append(el('label', { class: 'check' }, adding, el('span', { text: t('editPoints') })));
+    mapEl().classList.toggle('adding', M.adding);
+
+    const list = currentList();
+    const box = el('div', { class: 'ptlist' });
+    if (!list || !list.points.length) box.append(el('p', { class: 'hint', text: t('noPoints') }));
+    else list.points.forEach((a, i) => {
+      const num = (idx, label, min, max) => el('input', {
+        type: 'number', value: String(a[idx] ?? 0), min, max, step: '1', 'aria-label': label, title: label,
+        onchange: e => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) { a[idx] = v; afterEdit(); } },
+        onfocus: () => { M.selPt = { i }; draw(); },
+      });
+      box.append(el('div', { class: 'pt' + (M.selPt?.i === i ? ' sel' : '') },
+        num(0, 'X', 0, 1000000), num(1, 'Y', 0, 1000000), num(2, t('floor'), -32, 31),
+        actBtn('x', t('deletePoint'), () => { M.selPt = { i }; deleteSelected(); })));
+    });
+    p.append(box);
+    return p;
+  }
+
+  function select(i, zoom) {
+    M.sel = M.sel === i ? -1 : i;
+    M.selPt = null;
+    M.adding = false;
+    const r = M.regions[M.sel];
+    if (r?.editable && !r.professions.some(x => x.name === M.editProf)) M.editProf = 'unemployed';
+    renderSide();
+    document.querySelector('#mapSide .sel-panel')?.scrollIntoView({ block: 'nearest' });
+    if (zoom && r) {
+      const pts = regionPoints(r, '');
+      if (pts.length) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+        const pad = Math.max(120, (x1 - x0) * .15, (y1 - y0) * .15);
+        fit([x0 - pad, y0 - pad, x1 + pad, y1 + pad]);
+        return;
+      }
+    }
+    draw();
+  }
+
+  function move(i, d) {
+    const j = i + d;
+    if (j < 0 || j >= M.regions.length) return;
+    [M.regions[i], M.regions[j]] = [M.regions[j], M.regions[i]];
+    const hi = M.hidden.has(i), hj = M.hidden.has(j);
+    M.hidden.delete(i); M.hidden.delete(j);
+    if (hi) M.hidden.add(j);
+    if (hj) M.hidden.add(i);
+    if (M.sel === i) M.sel = j; else if (M.sel === j) M.sel = i;
+    afterEdit();
+  }
+
+  function removeRegion(i) {
+    M.regions.splice(i, 1);
+    M.hidden = new Set([...M.hidden].filter(x => x !== i).map(x => (x > i ? x - 1 : x)));
+    if (M.sel === i) M.sel = -1; else if (M.sel > i) M.sel--;
+    afterEdit();
+  }
+
+  // Points of a map region added in this session are not known yet: ask the host (it reads them without saving).
+  let reloadTimer = 0;
+  function reloadPointsSoon() {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(async () => {
+      const need = M.regions.filter(r => r.pendingLoad);
+      if (!need.length) return;
+      const res = await guard(() => call('spawnPoints', { server: M.server, files: need.map(r => r.file) }));
+      if (!res) return;
+      for (const r of need) {
+        const got = res[r.file];
+        r.pendingLoad = false;
+        if (!got) continue;
+        r.professions = got.professions;
+        r.count = got.count;
+        r.error = got.error;
+        r.source = got.source;
+      }
+      renderSide();
+      draw();
+    }, 50);
+  }
+
+  // ---------- saving ----------
+  async function save() {
+    const regions = slim(M.regions);
+    const r = await guard(() => call('saveSpawns', { server: M.server, regions }));
+    if (!r) return false;
+    if (r.ok) {
+      const keepSel = M.sel;
+      apply(r.state);
+      M.sel = keepSel < M.regions.length ? keepSel : -1;
+      renderSide();
+      draw();
+      toast(r.backup ? t('savedSpawns', r.backup) : t('nothingToSave'));
+      return true;
+    }
+    toast(t('spawnSaveFailed', r.errors.map(e => `${e.region}: ${e.message}`).join('; ')), true);
+    return false;
+  }
+
+  // ---------- events ----------
+  function onDown(e) {
+    if (!M.view || e.button !== 0) return;
+    const rect = mapEl().getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const p = hit(sx, sy);
+    try { mapEl().setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+    if (p) {
+      M.selPt = { i: p.i };
+      M.drag = { kind: 'point', i: p.i, moved: false };
+      renderSide();
+    } else {
+      M.drag = { kind: 'pan', sx, sy, cx: M.view.cx, cy: M.view.cy, moved: false };
+    }
+    draw();
+  }
+
+  function onMove(e) {
+    if (!M.view) return;
+    const rect = mapEl().getBoundingClientRect();
+    const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    const [wx, wy] = toWorld(sx, sy);
+    $('coords').textContent = `X ${Math.round(wx)} · Y ${Math.round(wy)}`;
+    const d = M.drag;
+    if (d?.kind === 'pan') {
+      if (Math.abs(sx - d.sx) + Math.abs(sy - d.sy) > 3) { d.moved = true; mapEl().classList.add('panning'); }
+      M.view.cx = d.cx - (sx - d.sx) / M.view.scale;
+      M.view.cy = d.cy - (sy - d.sy) / M.view.scale;
+      draw();
+    } else if (d?.kind === 'point') {
+      const list = currentList();
+      if (!list) return;
+      d.moved = true;
+      list.points[d.i][0] = Math.round(wx);
+      list.points[d.i][1] = Math.round(wy);
+      draw();
+    } else {
+      const h = hit(sx, sy);
+      if ((h?.i ?? -1) !== (M.hover?.i ?? -1)) { M.hover = h; draw(); }
+      mapEl().classList.toggle('overpt', !!h);
+    }
+  }
+
+  function onUp(e) {
+    const d = M.drag;
+    M.drag = null;
+    mapEl().classList.remove('panning');
+    if (!d || !M.view) return;
+    if (d.kind === 'point' && d.moved) afterEdit();
+    else if (d.kind === 'pan' && !d.moved && M.adding) {
+      const rect = mapEl().getBoundingClientRect();
+      const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
+      addPoint(wx, wy);
+    } else if (d.kind === 'pan' && !d.moved && M.selPt) { M.selPt = null; renderSide(); draw(); }
+  }
+
+  function bind() {
+    const m = mapEl();
+    m.addEventListener('pointerdown', onDown);
+    m.addEventListener('pointermove', onMove);
+    m.addEventListener('pointerup', onUp);
+    m.addEventListener('pointercancel', () => { M.drag = null; m.classList.remove('panning'); });
+    m.addEventListener('pointerleave', () => { if (!M.drag) $('coords').textContent = '—'; });
+    m.addEventListener('wheel', e => {
+      e.preventDefault();
+      const rect = m.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+    m.addEventListener('dblclick', e => {
+      const rect = m.getBoundingClientRect();
+      if (!M.adding) zoomAt(2, e.clientX - rect.left, e.clientY - rect.top);
+    });
+    m.addEventListener('keydown', e => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && M.selPt) { e.preventDefault(); deleteSelected(); }
+      const step = 80 / (M.view?.scale ?? 1);
+      if (!M.view) return;
+      if (e.key === 'ArrowLeft') M.view.cx -= step; else if (e.key === 'ArrowRight') M.view.cx += step;
+      else if (e.key === 'ArrowUp') M.view.cy -= step; else if (e.key === 'ArrowDown') M.view.cy += step;
+      else if (e.key === '+' || e.key === '=') zoomAt(1.5, m.clientWidth / 2, m.clientHeight / 2);
+      else if (e.key === '-') zoomAt(1 / 1.5, m.clientWidth / 2, m.clientHeight / 2);
+      else return;
+      e.preventDefault();
+      draw();
+    });
+    $('zoomIn').addEventListener('click', () => zoomAt(1.6, m.clientWidth / 2, m.clientHeight / 2));
+    $('zoomOut').addEventListener('click', () => zoomAt(1 / 1.6, m.clientWidth / 2, m.clientHeight / 2));
+    $('zoomFit').addEventListener('click', () => fit());
+    new ResizeObserver(() => { if (!M.view && M.state) fit(); else draw(); }).observe(m);
+  }
+
+  bind();
+
+  window.MapView = {
+    show: () => guard(() => load()).then(() => { if (!M.view) fit(); else draw(); }),
+    serverChanged: () => {
+      if (S.server !== M.server) { M.stale = true; dirty(false); }
+      else if (!S.spawnDirty) M.stale = true;
+      if (S.view === 'map') guard(() => load());
+    },
+    reload: () => { M.stale = true; dirty(false); return guard(() => load(true)); },
+    save,
+    discard: () => { if (M.state) apply(M.state); },
+    texts: () => { if (M.state) renderSide(); renderNote(); },
+    redraw: draw,
+    _state: M,
+  };
+})();

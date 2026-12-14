@@ -23,6 +23,7 @@ const S = {
   init: null, texts: { app: {}, err: {} }, lang: 'uk',
   server: null, data: null, byId: new Map(), section: null,
   pending: new Map(), errors: new Map(), query: '', changedOnly: false,
+  view: 'settings', spawnDirty: false,
 };
 const $ = id => document.getElementById(id);
 
@@ -46,6 +47,16 @@ function el(tag, attrs = {}, ...kids) {
   return n;
 }
 
+const SVGNS = 'http://www.w3.org/2000/svg';
+function icon(name) {
+  const s = document.createElementNS(SVGNS, 'svg');
+  const u = document.createElementNS(SVGNS, 'use');
+  u.setAttribute('href', '#i-' + name);
+  s.append(u);
+  s.setAttribute('aria-hidden', 'true');
+  return s;
+}
+
 let toastTimer = 0;
 function toast(msg, err = false) {
   const n = $('toast');
@@ -66,7 +77,13 @@ function applyTexts() {
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   $('search').placeholder = t('search');
   document.title = t('title');
+  for (const [id, key] of [['openFolder', 'profileOpen'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
+    $(id).title = t(key);
+    $(id).setAttribute('aria-label', t(key));
+  }
+  applyTheme();
   updateSave();
+  if (window.MapView) window.MapView.texts();
 }
 
 // ---------- start ----------
@@ -76,10 +93,39 @@ async function start() {
   S.lang = r.lang;
   S.texts = r.texts;
   const lang = $('lang');
-  lang.replaceChildren(...r.langs.map(l => el('option', { value: l, text: l === 'uk' ? 'Українська' : 'English' })));
+  lang.replaceChildren(...r.langs.map(l => el('option', { value: l, title: l === 'uk' ? 'Українська' : 'English', text: l === 'uk' ? 'UA' : 'EN' })));
   lang.value = r.lang;
   applyTexts();
   setProfile(r.profile, r.servers, r.server);
+}
+
+// ---------- theme & views ----------
+const THEMES = ['system', 'dark', 'light'];
+function applyTheme() {
+  const th = THEMES.includes(localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'system';
+  if (th === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;
+  const b = $('themeBtn');
+  b.querySelector('use').setAttribute('href', th === 'dark' ? '#i-moon' : th === 'light' ? '#i-sun' : '#i-monitor');
+  const label = t(th === 'dark' ? 'themeDark' : th === 'light' ? 'themeLight' : 'themeSystem');
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  if (window.MapView) window.MapView.redraw();
+}
+function cycleTheme() {
+  const cur = THEMES.includes(localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'system';
+  localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
+  applyTheme();
+}
+function showView(v) {
+  S.view = v === 'map' ? 'map' : 'settings';
+  localStorage.setItem('view', S.view);
+  $('view-settings').hidden = S.view !== 'settings';
+  $('view-map').hidden = S.view !== 'map';
+  $('tabSettings').classList.toggle('active', S.view === 'settings');
+  $('tabMap').classList.toggle('active', S.view === 'map');
+  $('tabSettings').setAttribute('aria-current', S.view === 'settings' ? 'page' : 'false');
+  $('tabMap').setAttribute('aria-current', S.view === 'map' ? 'page' : 'false');
+  if (S.view === 'map' && window.MapView) window.MapView.show();
 }
 
 function setProfile(profile, servers, preferred) {
@@ -109,6 +155,7 @@ function applyState(data, keepPending = false) {
   S.data = data;
   S.byId = new Map(data.options.map(o => [o.id, o]));
   if (!keepPending) { S.pending.clear(); S.errors.clear(); }
+  if (window.MapView) window.MapView.serverChanged(keepPending);
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
   renderNav();
@@ -163,9 +210,11 @@ function renderNav() {
     const count = S.changedOnly ? S.data.options.filter(o => o.section === s.id && differsFromDefault(o)).length : s.count;
     if (S.changedOnly && count === 0) continue;
     nav.append(el('a', {
+      tabindex: '0',
+      onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
       class: s.id === S.section && !S.query ? 'active' : '',
       onclick: () => { S.section = s.id; S.query = ''; $('search').value = ''; renderNav(); renderMain(); $('main').scrollTop = 0; },
-    }, el('span', {}, s.name, changedIn.has(s.id) ? el('span', { class: 'dot', text: ' •' }) : null), el('span', { class: 'n', text: count })));
+    }, el('span', {}, s.name, changedIn.has(s.id) ? el('span', { class: 'dot', title: t('changed') }) : null), el('span', { class: 'n', text: count })));
   }
 }
 
@@ -214,30 +263,35 @@ function card(o, sectionLabel) {
   const ctl = el('div', { class: 'ctl' });
   const onValue = v => change(o, v);
   if (o.type === 'boolean') {
-    const cb = el('input', { type: 'checkbox', checked: value === 'true', onchange: e => onValue(e.target.checked ? 'true' : 'false') });
+    const cb = el('input', { type: 'checkbox', 'aria-label': o.name, checked: value === 'true', onchange: e => onValue(e.target.checked ? 'true' : 'false') });
     const lbl = el('span', { text: value === 'true' ? t('on') : t('off') });
     cb.addEventListener('change', () => { lbl.textContent = cb.checked ? t('on') : t('off'); });
     ctl.append(el('label', { class: 'switch' }, cb, lbl));
   } else if (o.type === 'enum') {
     const opts = (o.enumLabels ?? []).map((l, i) => el('option', { value: String(i + 1), text: `${i + 1} — ${l}` }));
     if (value && !opts.some(x => x.value === value)) opts.push(el('option', { value, text: value }));
-    const sel = el('select', { onchange: e => onValue(e.target.value) }, opts);
+    const sel = el('select', { 'aria-label': o.name, onchange: e => onValue(e.target.value) }, opts);
     sel.value = value;
     ctl.append(sel);
   } else if (o.type === 'text') {
-    ctl.append(el('textarea', { spellcheck: 'false', oninput: e => onValue(e.target.value) }, value));
-    ctl.append(el('span', { class: 'muted', text: t('textHint') }));
+    ctl.append(el('textarea', { spellcheck: 'false', 'aria-label': o.name, oninput: e => onValue(e.target.value) }, value));
+    ctl.append(el('span', { class: 'muted hint', text: t('textHint') }));
   } else {
     const isSecret = secret.test(o.key);
     const inp = el('input', {
-      type: isSecret ? 'password' : 'text', value, spellcheck: 'false', autocomplete: 'off',
+      type: isSecret ? 'password' : 'text', value, spellcheck: 'false', autocomplete: 'off', 'aria-label': o.name,
       inputmode: o.type === 'integer' ? 'numeric' : o.type === 'double' ? 'decimal' : null,
       maxlength: o.maxLength > 0 ? o.maxLength : null,
       oninput: e => onValue(e.target.value),
     });
     ctl.append(inp);
     if (isSecret) {
-      const eye = el('button', { class: 'link small', type: 'button', text: '👁', onclick: () => { inp.type = inp.type === 'password' ? 'text' : 'password'; } });
+      const eye = el('button', { class: 'btn icon', type: 'button', title: t('show'), 'aria-label': t('show') }, icon('eye'));
+      eye.addEventListener('click', () => {
+        const hidden = inp.type === 'password';
+        inp.type = hidden ? 'text' : 'password';
+        eye.replaceChildren(icon(hidden ? 'eye-off' : 'eye'));
+      });
       ctl.append(eye);
     }
   }
@@ -253,7 +307,7 @@ function card(o, sectionLabel) {
       : o.type === 'boolean' ? (o.default === 'true' ? t('on') : t('off'))
       : (o.default === '' ? '""' : o.default);
     foot.append(el('span', {}, t('default') + ': ', el('code', { text: shown })));
-    foot.append(el('button', { class: 'link small', type: 'button', text: t('resetDefault'), onclick: () => resetDefault(o) }));
+    foot.append(el('button', { class: 'link', type: 'button', text: t('resetDefault'), onclick: () => resetDefault(o) }));
   }
   if ((o.type === 'integer' || o.type === 'double') && o.min !== undefined && o.max !== undefined)
     foot.append(el('span', { text: `${t('range')}: ${o.min} … ${o.max}` }));
@@ -305,17 +359,21 @@ function renderNavDots() {
 }
 
 function updateSave() {
-  const n = S.pending.size;
-  const btn = $('save');
-  btn.textContent = n ? t('saveN', n) : t('save');
-  btn.disabled = n === 0 || S.errors.size > 0;
+  const n = S.pending.size + (S.spawnDirty ? 1 : 0);
+  $('saveText').textContent = n ? t('saveN', n) : t('save');
+  $('save').disabled = n === 0 || S.errors.size > 0;
   $('discard').hidden = n === 0;
   call('dirty', { count: n }).catch(() => {});
 }
 
 // ---------- actions ----------
 async function save() {
-  if (!S.pending.size) { toast(t('nothingToSave')); return; }
+  if (!S.pending.size && !S.spawnDirty) { toast(t('nothingToSave')); return; }
+  if (S.pending.size) await saveOptions();
+  if (S.spawnDirty && window.MapView) await window.MapView.save();
+}
+
+async function saveOptions() {
   const changes = [...S.pending.entries()].map(([id, value]) => {
     const o = S.byId.get(id);
     return { kind: o.kind, key: o.key, value };
@@ -335,7 +393,7 @@ async function save() {
 }
 
 function confirmLeave() {
-  return S.pending.size === 0 || window.confirm(t('unsaved'));
+  return (S.pending.size === 0 && !S.spawnDirty) || window.confirm(t('unsaved'));
 }
 
 async function showBackups() {
@@ -353,13 +411,14 @@ async function showBackups() {
         el('td', { text: b.reason }),
         el('td', { class: 'muted', text: b.files.join(', ') }),
         el('td', {}, el('button', {
-          class: 'small', type: 'button', text: t('restore'),
+          class: 'btn sm', type: 'button', text: t('restore'),
           onclick: async () => {
             if (!window.confirm(t('restoreConfirm', b.time))) return;
             const r = await guard(() => call('restore', { server: S.server, id: b.id }));
             if (!r) return;
             $('dlg').close();
             applyState(r.state);
+            if (window.MapView) window.MapView.reload();
             toast(t('restored', r.before));
           },
         }))))));
@@ -372,7 +431,7 @@ function showMcp() {
   const args = ['--mcp', '--lang', S.lang];
   const json = JSON.stringify({ mcpServers: { 'pz-server-config': { command: exe, args } } }, null, 2);
   const cli = `claude mcp add pz-server-config -- "${exe}" ${args.join(' ')}`;
-  const copyBtn = text => el('button', { class: 'small', type: 'button', text: t('copy'), onclick: async () => { await call('copy', { text }); toast(t('copied')); } });
+  const copyBtn = text => el('button', { class: 'btn sm', type: 'button', text: t('copy'), onclick: async () => { await call('copy', { text }); toast(t('copied')); } });
   $('dlgBody').replaceChildren(
     el('h3', { text: t('mcpTitle') }),
     el('p', { text: t('mcpHint', exe) }),
@@ -385,7 +444,14 @@ function showMcp() {
 
 // ---------- events ----------
 $('save').addEventListener('click', save);
-$('discard').addEventListener('click', () => { S.pending.clear(); S.errors.clear(); renderNav(); renderMain(); updateSave(); });
+$('discard').addEventListener('click', () => {
+  S.pending.clear(); S.errors.clear(); renderNav(); renderMain();
+  if (S.spawnDirty && window.MapView) window.MapView.discard();
+  updateSave();
+});
+$('tabSettings').addEventListener('click', () => showView('settings'));
+$('tabMap').addEventListener('click', () => showView('map'));
+$('themeBtn').addEventListener('click', cycleTheme);
 $('server').addEventListener('change', e => {
   if (!confirmLeave()) { e.target.value = S.server; return; }
   guard(() => load(e.target.value));
@@ -417,4 +483,6 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('search').focus(); $('search').select(); }
 });
 
-start().catch(e => toast(e.message, true));
+window.App = { S, call, t, el, icon, toast, guard, updateSave, $ };
+applyTheme();
+start().then(() => showView(localStorage.getItem('view') || 'settings')).catch(e => toast(e.message, true));

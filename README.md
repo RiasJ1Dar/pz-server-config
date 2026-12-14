@@ -10,7 +10,19 @@
 - **Перед кожним збереженням робиться резервна копія**: `<профіль>\pzcfg-backups\<сервер>\…`. Копію можна відновити з програми.
 - **Змінюється лише текст значення.** Коментарі, порядок рядків і невідомі ключі лишаються як були.
 - Пошук за назвою, ключем або описом; фільтр «лише змінені»; скидання до типового значення.
-- **MCP-сервер у тому самому `.exe`**: Claude чи інший ШІ-клієнт може читати й змінювати налаштування з тими самими перевірками й резервними копіями.
+- **Карта появи**: карта світу з гри з точками появи всіх регіонів (`<назва>_spawnregions.lua`). Регіони карт можна вмикати, вимикати й переставляти. У власному регіоні (`<назва>_spawnpoints.lua`) точки ставляться кліком і перетягуються мишею, окремо для кожної професії. Програма перевіряє файли так само, як гра: потрібна хоча б одна точка «unemployed».
+- **MCP-сервер у тому самому `.exe`**: Claude чи інший ШІ-клієнт може читати й змінювати налаштування та точки появи з тими самими перевірками й резервними копіями.
+- Темна й світла тема (або як у системі).
+
+### Знімки екрана
+
+| Налаштування | Карта появи |
+|---|---|
+| ![Налаштування сервера](docs/screenshots/settings.png) | ![Карта з точками появи всіх регіонів](docs/screenshots/spawn-map.png) |
+| **Власний регіон: точки кліком і перетягуванням** | **Світла тема** |
+| ![Редактор власного регіону](docs/screenshots/spawn-editor.png) | ![Світла тема](docs/screenshots/light-theme.png) |
+
+Підкладка карти на знімках — зображення з гри Project Zomboid (© The Indie Stone); програма бере його з вашої встановленої гри і з собою не поширює.
 
 ### Завантаження
 
@@ -50,11 +62,17 @@ claude mcp add pz-server-config -- "C:\шлях\до\PzServerConfig.exe" --mcp -
 - `list_servers`, `list_sections` — сервери й розділи;
 - `get_options` — пошук і фільтри, зокрема «відрізняється від типового»;
 - `get_option`, `set_options` — читання й зміна опцій; `set_options` перевіряє всі значення і не пише нічого, якщо бодай одне недійсне;
+- `get_spawns` — регіони появи, доступні карти, професії, опція SpawnPoint;
+- `set_spawn_regions` — список регіонів і їхній порядок;
+- `set_spawn_points` — точки власного регіону (створює регіон і файл, якщо їх немає);
 - `list_backups`, `restore_backup` — резервні копії.
+
+Координати — це клітинки світу (x, y) і поверх z, ті самі числа, що показує карта гри.
 
 ### Як це влаштовано
 
-- `src/PzCfg.Core` — схема опцій, читання й запис `.ini` і `SandboxVars.lua`, перевірка значень, резервні копії, тексти гри й модів.
+- `src/PzCfg.Core` — схема опцій, читання й запис `.ini` і `SandboxVars.lua`, перевірка значень, резервні копії, тексти гри й модів, регіони й точки появи (`Spawns.cs`; файли Lua виконуються в пісочниці MoonSharp без доступу до файлів і системи).
+- Підкладка карти — `media/maps/<карта>/spawnSelectImagePyramid.zip` з вашої гри (або карти-мода з `Map=`); у програму вона не входить.
 - `src/PzCfg.App` — вікно (WPF + WebView2, інтерфейс у `ui/`) і MCP-режим (`McpMode.cs`).
 - `schema/42.23.0.json` — лише факти про опції: назви, типи, межі, типові значення, групи меню. Тексти гри сюди не входять: програма читає їх з вашої копії гри під час роботи.
 - `tools/gen_schema.py` створює схему для нової версії гри. Він читає декомпільовані класи `ServerOptions` і `SandboxOptions` (декомпілюйте самі, наприклад Vineflower), таблицю меню `ServerSettingsScreen.lua` і `javap`. Декомпільований код до репозиторію не входить.
@@ -73,6 +91,7 @@ pwsh build/build.ps1            # dist\PzServerConfig.exe і dist\PzServerConfig
 Код — [MIT](LICENSE). Залежності:
 - Microsoft.Web.WebView2 — ліцензія Microsoft, дозволяє поширення;
 - ModelContextProtocol — Apache-2.0;
+- MoonSharp — BSD-3-Clause (текст ліцензії в [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md));
 - Microsoft.Extensions.* — MIT.
 
 Це неофіційна програма; вона не пов'язана з The Indie Stone. Project Zomboid — торгова марка The Indie Stone.
@@ -89,7 +108,11 @@ A Windows app for setting up a **Project Zomboid (Build 42)** server. It edits `
 - **A backup is made before every save** in `<profile>\pzcfg-backups\<server>\…`, and the app can restore it.
 - **Only the value text changes.** Comments, line order and unknown keys stay as they were.
 - Search by name, key or description; a "changed only" filter; reset to default.
-- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings with the same checks and backups.
+- **Spawn map**: the game's world map with the spawn points of every region (`<name>_spawnregions.lua`). Map regions can be added, removed and reordered; in an own region (`<name>_spawnpoints.lua`) points are placed by clicking and dragged with the mouse, per profession. Files are checked like the game checks them (at least one "unemployed" point).
+- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings and spawn points with the same checks and backups (`get_spawns`, `set_spawn_regions`, `set_spawn_points`).
+- Dark and light themes (or follow the system).
+
+Screenshots are in the Ukrainian section above (the map picture there is the game's own, © The Indie Stone; the app reads it from your install and does not ship it).
 
 Downloads: `PzServerConfig.exe` (≈ 5 MB) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 60 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
 

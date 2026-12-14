@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using PzCfg.Core;
 
@@ -26,7 +27,9 @@ public static class McpMode
                 o.ServerInstructions =
                     "Edits Project Zomboid (Build 42) server settings: <profile>\\Server\\<name>.ini and <name>_SandboxVars.lua. " +
                     "Values are checked like the game checks them, and every save makes a backup first. " +
-                    "Changes take effect on the next server start. Use list_servers first, then find options with get_options.";
+                    "Changes take effect on the next server start. Use list_servers first, then find options with get_options. " +
+                    "Spawn regions and spawn points (<name>_spawnregions.lua, <name>_spawnpoints.lua): get_spawns, set_spawn_regions, set_spawn_points. " +
+                    "Coordinates are world squares (x, y) and floor z, the same numbers the game shows on its map.";
             })
             .WithStdioServerTransport()
             .WithTools<PzTools>();
@@ -50,6 +53,19 @@ public sealed class McpContext
     }
 }
 
+/// <summary>One point for set_spawn_points.</summary>
+public sealed record SpawnPointInput(
+    [property: Description("World square X")] int X,
+    [property: Description("World square Y")] int Y,
+    [property: Description("Floor, 0 = ground (basements are negative)")] int Z = 0,
+    [property: Description("Profession id, e.g. unemployed, policeofficer; default unemployed (used for every profession that has no points of its own)")] string? Profession = null);
+
+/// <summary>One region for set_spawn_regions.</summary>
+public sealed record SpawnRegionEntry(
+    [property: Description("Region name shown to players")] string Name,
+    [property: Description("A map's points file, e.g. media/maps/Muldraugh, KY/spawnpoints.lua (see available in get_spawns)")] string? File = null,
+    [property: Description("A points file in the profile's Server folder, e.g. servertest_spawnpoints.lua; its points are kept")] string? ServerFile = null);
+
 /// <summary>One change for set_options.</summary>
 public sealed record OptionInput(
     [property: Description("Option key as in the file, e.g. MaxPlayers or ZombieLore.Speed")] string Key,
@@ -66,9 +82,9 @@ public sealed class PzTools(McpContext ctx)
     private ServerConfig Open(string? server)
     {
         server ??= ctx.DefaultServer ?? ctx.Workspace.Servers().FirstOrDefault()
-            ?? throw new InvalidOperationException($"No servers in {ctx.Workspace.ProfileDir}\\Server");
+            ?? throw new McpException($"No servers in {ctx.Workspace.ProfileDir}\\Server");
         if (!ctx.Workspace.Servers().Contains(server, StringComparer.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"No server named '{server}'. Servers: {string.Join(", ", ctx.Workspace.Servers())}");
+            throw new McpException($"No server named '{server}'. Servers: {string.Join(", ", ctx.Workspace.Servers())}");
         return ctx.Workspace.Open(server);
     }
 
@@ -79,11 +95,11 @@ public sealed class PzTools(McpContext ctx)
         var s = ctx.Workspace.Schema;
         if (kind is not null)
             return s.Find(kind.Equals("sandbox", StringComparison.OrdinalIgnoreCase) ? OptionKind.Sandbox : OptionKind.Server, key)
-                ?? throw new InvalidOperationException($"Unknown {kind} option '{key}'");
+                ?? throw new McpException($"Unknown {kind} option '{key}'");
         var a = s.Find(OptionKind.Server, key);
         var b = s.Find(OptionKind.Sandbox, key);
-        if (a is not null && b is not null) throw new InvalidOperationException($"'{key}' exists in both files; give kind");
-        return a ?? b ?? throw new InvalidOperationException($"Unknown option '{key}'. Use get_options with a query to find it.");
+        if (a is not null && b is not null) throw new McpException($"'{key}' exists in both files; give kind");
+        return a ?? b ?? throw new McpException($"Unknown option '{key}'. Use get_options with a query to find it.");
     }
 
     [McpServerTool(Name = "list_servers", ReadOnly = true, Idempotent = true)]
@@ -204,7 +220,7 @@ public sealed class PzTools(McpContext ctx)
                     var def = Resolve(c.Key, c.Kind);
                     list.Add(new OptionChange(def.Kind, def.Key, c.Value));
                 }
-                catch (InvalidOperationException ex)
+                catch (McpException ex)
                 {
                     errors.Add(new { key = c.Key, error = ex.Message });
                 }
@@ -243,5 +259,93 @@ public sealed class PzTools(McpContext ctx)
             var before = Backups.Restore(Open(server), id);
             return Json(new { ok = true, previousStateBackup = before });
         }
+    }
+
+    [McpServerTool(Name = "get_spawns", ReadOnly = true, Idempotent = true)]
+    [Description("Spawn regions of a server (<name>_spawnregions.lua) with point counts, regions that could be added (map folders with spawnpoints.lua), professions, the SpawnPoint option (if not 0,0,0 every player spawns there) and the world picture bounds. Set points=true or region to get the points themselves.")]
+    public string GetSpawns(
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Include every point (long for the game's maps)")] bool points = false,
+        [Description("Only this region, with its points")] string? region = null,
+        [Description("Language of profession names: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var s = SpawnApi.State(ctx.Workspace, cfg, Lang(lang), points || region is not null);
+            if (region is not null)
+                s = s with { Regions = s.Regions.Where(r => r.Name.Equals(region, StringComparison.OrdinalIgnoreCase)).ToList() };
+            return Json(s);
+        }
+    }
+
+    [McpServerTool(Name = "set_spawn_regions", Destructive = false, Idempotent = true)]
+    [Description("Replaces the list of spawn regions (order = order in the game's list). Map regions use file=, the server's own regions serverfile= (their points are kept). Backs up first; takes effect on the next server start.")]
+    public string SetSpawnRegions(
+        [Description("All regions, in order")] SpawnRegionEntry[] regions,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var current = Spawns.Load(cfg, ctx.Workspace.GameDir, ctx.Workspace.ModsFor(cfg));
+            var input = regions.Select(r => new SpawnRegionInput(r.Name, r.File, r.ServerFile ?? (r.File is null ? Spawns.DefaultServerFile(cfg) : null)));
+            return SaveSpawns(cfg, SpawnApi.FromInput(cfg, input, current), lang);
+        }
+    }
+
+    [McpServerTool(Name = "set_spawn_points", Destructive = false, Idempotent = true)]
+    [Description("Sets the points of one of the server's own regions (a serverfile region), creating the region and its file when missing. The game needs at least one unemployed point; other professions fall back to it. Map regions (file=) cannot be changed. Backs up first; takes effect on the next server start.")]
+    public string SetSpawnPoints(
+        [Description("The points")] SpawnPointInput[] points,
+        [Description("Region name; default: the server name")] string? region = null,
+        [Description("Add to the existing points instead of replacing them")] bool append = false,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of error messages: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var name = region ?? cfg.Name;
+            var current = Spawns.Load(cfg, ctx.Workspace.GameDir, ctx.Workspace.ModsFor(cfg));
+            if (current.Error is not null) throw new McpException("The spawn regions file cannot be read: " + current.Error);
+            var regions = current.Regions.ToList();
+            var target = regions.FirstOrDefault(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (target is { Editable: false })
+                throw new McpException($"'{name}' uses a map's points file ({target.File}); its points are not changed here. Pick another region name.");
+            if (target is null)
+            {
+                var file = regions.Any(r => string.Equals(r.ServerFile, Spawns.DefaultServerFile(cfg), StringComparison.OrdinalIgnoreCase))
+                    ? cfg.Name + "_" + new string(name.Where(char.IsAsciiLetterOrDigit).ToArray()) + "_spawnpoints.lua"
+                    : Spawns.DefaultServerFile(cfg);
+                target = new SpawnRegion { Name = name, ServerFile = file };
+                regions.Add(target);
+            }
+            if (!append) target.Professions = [];
+            foreach (var p in points)
+            {
+                var prof = p.Profession ?? Spawns.Unemployed;
+                var list = target.Professions.FirstOrDefault(x => x.Name == prof);
+                if (list is null) target.Professions.Add(list = new SpawnProfession { Name = prof });
+                list.Points.Add(new SpawnPoint(p.X, p.Y, p.Z));
+            }
+            return SaveSpawns(cfg, regions, lang);
+        }
+    }
+
+    private string SaveSpawns(ServerConfig cfg, List<SpawnRegion> regions, string? lang)
+    {
+        var texts = AppTexts.Load(Lang(lang));
+        var r = Spawns.Save(cfg, regions);
+        return Json(new
+        {
+            ok = r.Ok,
+            written = r.Written,
+            backup = r.BackupDir,
+            errors = r.Errors.Select(e => new { region = e.Region, error = texts.Error(new ValueError(e.Code, e.Args.Select(a => Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToArray())) }),
+            regions = r.Ok ? Spawns.Load(cfg, ctx.Workspace.GameDir, ctx.Workspace.ModsFor(cfg)).Regions.Select(x => SpawnApi.View(x, false)) : null,
+            note = r.Ok ? "Takes effect on the next server start." : "Nothing was written.",
+        });
     }
 }

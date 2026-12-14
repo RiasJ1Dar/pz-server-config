@@ -52,7 +52,55 @@
     "mcpTitle": "MCP",
     "mcpHint": "This program can serve an AI client as an MCP server: run \"{0} --mcp\".",
     "copy": "Copy",
-    "copied": "Copied"
+    "copied": "Copied",
+    "viewSettings": "Settings",
+    "viewMap": "Spawn map",
+    "theme": "Theme",
+    "themeSystem": "Theme: system",
+    "themeLight": "Theme: light",
+    "themeDark": "Theme: dark",
+    "mapTitle": "Spawn regions",
+    "mapFileMissing": "There is no spawn regions file yet. Until there is, the server takes the regions of the maps in Map=.",
+    "mapCreate": "Create from Map= maps",
+    "regionAdd": "Add a map region…",
+    "regionNew": "Own region",
+    "regionMap": "map",
+    "regionOwn": "own",
+    "regionInline": "in the regions file",
+    "regionNotFound": "points file not found",
+    "regionError": "points file cannot be read: {0}",
+    "regionsBroken": "The spawn regions file cannot be read, and the server will not accept it: {0}",
+    "allProfessions": "All professions",
+    "profession": "Profession",
+    "editPoints": "Place points by clicking",
+    "addProfession": "Add a profession…",
+    "removeProfession": "Remove profession",
+    "noPoints": "No points yet. Turn on \"Place points by clicking\" and click the map.",
+    "regionName": "Region name",
+    "serverFileLabel": "Points file",
+    "moveUp": "Up",
+    "moveDown": "Down",
+    "remove": "Remove",
+    "show": "Show on the map",
+    "hide": "Hide from the map",
+    "fit": "Show all",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "spawnPointSet": "The SpawnPoint option is {0}: every player spawns at this point and the regions are not used.",
+    "noMapImage": "No map picture was found, so the points are shown on a grid.",
+    "unemployedHint": "Players whose profession has no points of its own spawn at the \"{0}\" points.",
+    "mapHint": "The mouse wheel zooms, dragging moves the map. Drag the selected point or press Delete to remove it.",
+    "savedSpawns": "Spawn regions saved. Backup: {0}",
+    "spawnSaveFailed": "Spawn regions not saved: {0}",
+    "selectedPoint": "Selected point",
+    "deletePoint": "Delete point",
+    "pointsOf": "Points: {0}",
+    "regionsCount": "{0} regions",
+    "mapRegionHint": "A map region takes its points from the game or a mod, so they cannot be changed here. Add an own region for your points.",
+    "floor": "Floor",
+    "nav": "Sections",
+    "mapNoServer": "Pick a server first.",
+    "spawnsChanged": "spawn regions"
   },
   "err": {
     "boolean": "Must be true or false",
@@ -65,7 +113,14 @@
     "unknown": "Unknown option",
     "noSandbox": "There is no SandboxVars.lua yet",
     "sandboxBroken": "SandboxVars.lua is broken",
-    "write": "Could not write: {0}"
+    "write": "Could not write: {0}",
+    "spawn.name": "Empty region name",
+    "spawn.file": "Not a valid file: {0}",
+    "spawn.fileTwice": "File {0} is used twice",
+    "spawn.unemployed": "At least one \"unemployed\" point is needed: every profession without points of its own uses them",
+    "spawn.profEmpty": "Profession {0} has no points",
+    "spawn.profName": "Not a valid profession name: {0}",
+    "spawn.point": "Point out of range ({0}: {1}, {2}, floor {3})"
   },
   "sections": {
     "_mods": "Mods and map",
@@ -93,8 +148,17 @@
     "Voice": "Voice chat"
   },
   "enums": {
-    "AntiCheat": ["ban", "kick", "log", "disabled"],
-    "BadWordPolicy": ["ban", "kick", "record the violation in the database"]
+    "AntiCheat": [
+      "ban",
+      "kick",
+      "log",
+      "disabled"
+    ],
+    "BadWordPolicy": [
+      "ban",
+      "kick",
+      "record the violation in the database"
+    ]
   },
   "names": {
     "PVP": "PVP (players can hurt each other)",

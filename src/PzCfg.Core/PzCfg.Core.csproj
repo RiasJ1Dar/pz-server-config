@@ -7,4 +7,7 @@
     <EmbeddedResource Include="..\..\schema\*.json" LogicalName="schema.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\i18n\*.json" LogicalName="i18n.%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MoonSharp" Version="2.0.0" />
+  </ItemGroup>
 </Project>
