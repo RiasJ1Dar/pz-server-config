@@ -75,6 +75,7 @@ public sealed class MainWindow : Window
             if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps)
                 Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
         };
+        _bridge.Push = json => Dispatcher.InvokeAsync(() => core.PostWebMessageAsJson(json));
         core.WebMessageReceived += async (_, e) =>
         {
             var reply = await _bridge.HandleAsync(e.WebMessageAsJson);

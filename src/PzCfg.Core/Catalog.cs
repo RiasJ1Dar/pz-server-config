@@ -200,6 +200,10 @@ public sealed class Catalog
 public sealed class Workspace
 {
     public string ProfileDir { get; private set; }
+    /// <summary>The player's own profile (mods enabled in the game's main menu live there); only read.</summary>
+    public string PlayerProfileDir { get; set; } = GameLocator.DefaultProfileDir;
+    /// <summary>The dedicated server used for starting; its own Workshop downloads count as installed mods.</summary>
+    public string? ServerInstallDir { get; set { field = value; _allMods = null; _mods.Clear(); } }
     public string? GameDir { get; }
     public Schema Schema { get; }
     public Version GameVersion { get; }
@@ -218,6 +222,7 @@ public sealed class Workspace
         ProfileDir = dir;
         _translations.Clear();
         _mods.Clear();
+        _allMods = null;
     }
 
     /// <summary>Game texts plus those of the server's enabled mods (Mods= in the .ini), in load order.</summary>
@@ -233,6 +238,21 @@ public sealed class Workspace
     }
 
     private readonly Dictionary<string, IReadOnlyList<ModInfo>> _mods = new();
+    private IReadOnlyList<ModInfo>? _allMods;
+
+    /// <summary>Every installed mod this PC has (Workshop downloads, the profile's mods\ and Workshop\); kept until refresh.</summary>
+    public IReadOnlyList<ModInfo> AllMods(bool refresh = false)
+    {
+        if (_allMods is not null && !refresh) return _allMods;
+        try
+        {
+            _allMods = ModLocator.FindAll(ProfileDir, GameVersion, [PlayerProfileDir],
+                ServerInstallDir is null ? null : [DedicatedServer.WorkshopContentDir(ServerInstallDir)]);
+        }
+        catch (IOException) { _allMods = []; }
+        if (refresh) _mods.Clear();
+        return _allMods;
+    }
 
     /// <summary>The server's enabled mods (Mods= in the .ini) that are installed, in load order.</summary>
     public IReadOnlyList<ModInfo> ModsFor(ServerConfig? cfg)
@@ -245,19 +265,11 @@ public sealed class Workspace
         IReadOnlyList<ModInfo> mods = [];
         if (ids.Count > 0)
         {
-            try
-            {
-                var all = ModLocator.FindAll(ProfileDir, GameVersion);
-                mods = ids.Select(id => all.FirstOrDefault(m => m.Id == id && m.ContentDirs.Count > 0 && !m.ContentDirs[0].Equals(m.Root))
-                                        ?? all.FirstOrDefault(m => m.Id == id))
-                    .Where(m => m is not null)
-                    .Select(m => m!)
-                    .ToList();
-            }
-            catch (IOException)
-            {
-                mods = [];
-            }
+            var all = AllMods();
+            mods = ids.Select(id => ServerMods.Find(all, id))
+                .Where(m => m is not null)
+                .Select(m => m!)
+                .ToList();
         }
         _mods[modList] = mods;
         return mods;

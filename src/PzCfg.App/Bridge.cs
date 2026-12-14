@@ -29,6 +29,7 @@ public sealed class Bridge
         var profile = options.Profile ?? _settings.Profile;
         if (profile is not null && !Directory.Exists(profile)) profile = null;
         _ws = new Workspace(profile);
+        _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
         _startServer = options.Server ?? _settings.Server;
         // A profile given on the command line (tests, copies) is not remembered.
         _persist = options.Profile is null;
@@ -47,7 +48,12 @@ public sealed class Bridge
             id = msg["id"]?.DeepClone();
             var method = msg["method"]!.GetValue<string>();
             var p = msg["params"] as JsonObject ?? new JsonObject();
-            var result = await Task.Run(() => { lock (_gate) return Dispatch(method, p); });
+            var result = method switch
+            {
+                "launchUpdate" => await LaunchUpdateAsync(p),
+                "downloadSteamCmd" => await DownloadSteamCmdAsync(),
+                _ => await Task.Run(() => { lock (_gate) return Dispatch(method, p); }),
+            };
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString(Catalog.Json);
         }
         catch (Exception ex)
@@ -73,6 +79,14 @@ public sealed class Bridge
         "spawns" => LoadSpawns(p["server"]!.GetValue<string>()),
         "saveSpawns" => SaveSpawns(p),
         "spawnPoints" => SpawnPoints(p),
+        "mods" => LoadMods(p["server"]!.GetValue<string>(), p["refresh"]?.GetValue<bool>() ?? false),
+        "modsPlan" => PlanMods(p),
+        "saveMods" => SaveMods(p),
+        "launch" => LaunchState(p["server"]!.GetValue<string>()),
+        "launchSet" => LaunchSet(p),
+        "pickInstall" => PickInstall(p["server"]!.GetValue<string>()),
+        "launchScript" => LaunchScript(p["server"]!.GetValue<string>(), false),
+        "launchStart" => LaunchScript(p["server"]!.GetValue<string>(), true),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
@@ -272,6 +286,150 @@ public sealed class Bridge
         return res;
     }
 
+    private JsonNode? LoadMods(string server, bool refresh) => ToNode(ModsApi.State(_ws, _ws.Open(server), Texts, refresh));
+
+    private static List<string> Ids(JsonObject p) => p["mods"]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+
+    private JsonNode? PlanMods(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        return ToNode(ModsApi.View(ModsApi.Plan(_ws, cfg, Ids(p)), Texts));
+    }
+
+    private JsonObject SaveMods(JsonObject p)
+    {
+        var server = p["server"]!.GetValue<string>();
+        var cfg = _ws.Open(server);
+        var plan = ModsApi.Plan(_ws, cfg, Ids(p));
+        var r = ServerMods.Apply(cfg, _ws.Schema, plan, _ws.AllMods(), _ws.GameDir, p["copy"]?.GetValue<bool>() ?? true);
+        var res = new JsonObject
+        {
+            ["ok"] = r.Ok,
+            ["error"] = r.Error is null ? null : Texts.Error(new ValueError(r.Error)),
+            ["backup"] = r.BackupDir,
+            ["copied"] = ToNode(r.Copied),
+            ["spawnsChanged"] = r.SpawnsChanged,
+            ["plan"] = ToNode(ModsApi.View(r.Plan, Texts)),
+        };
+        if (r.Ok) res["state"] = LoadMods(server, r.Copied.Count > 0);
+        return res;
+    }
+
+    /// <summary>Sends {event, ...} to the page (log lines of a running update).</summary>
+    public Action<string>? Push { get; set; }
+
+    private bool _updating;
+
+    private JsonObject LaunchState(string server)
+    {
+        var cfg = _ws.Open(server);
+        var o = Launcher.Options(_settings);
+        var script = Launcher.ScriptPath(_ws.ProfileDir, server);
+        return new JsonObject
+        {
+            ["server"] = server,
+            ["install"] = o.InstallDir,
+            ["installOk"] = DedicatedServer.IsInstall(o.InstallDir),
+            ["installCustom"] = _settings.ServerInstall is not null,
+            ["steamCmd"] = o.SteamCmd,
+            ["steamCmdDir"] = DedicatedServer.DefaultSteamCmdDir,
+            ["updateMods"] = o.UpdateMods,
+            ["steam"] = o.Steam,
+            ["memoryGb"] = o.MemoryGb,
+            ["memoryDefault"] = DedicatedServer.DefaultMemoryGb(),
+            ["workshop"] = ToNode(DedicatedServer.WorkshopIds(cfg)),
+            ["workshopDir"] = o.InstallDir.Length > 0 ? DedicatedServer.WorkshopContentDir(o.InstallDir) : null,
+            ["present"] = ToNode(o.InstallDir.Length == 0 ? [] : DedicatedServer.WorkshopIds(cfg)
+                .Where(id => Directory.Exists(Path.Combine(DedicatedServer.WorkshopContentDir(o.InstallDir), id))).ToList()),
+            ["script"] = script,
+            ["scriptExists"] = File.Exists(script),
+            ["updating"] = _updating,
+        };
+    }
+
+    private JsonObject LaunchSet(JsonObject p)
+    {
+        if (p.ContainsKey("install")) _settings.ServerInstall = p["install"]?.GetValue<string>() is { Length: > 0 } s ? s : null;
+        if (p.ContainsKey("steamCmd")) _settings.SteamCmd = p["steamCmd"]?.GetValue<string>() is { Length: > 0 } c ? c : null;
+        if (p["updateMods"] is { } u) _settings.UpdateMods = u.GetValue<bool>();
+        if (p["steam"] is { } st) _settings.SteamMode = st.GetValue<bool>();
+        if (p.ContainsKey("memoryGb")) _settings.MemoryGb = p["memoryGb"]?.GetValue<int>();
+        _settings.Save();
+        _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
+        return LaunchState(p["server"]!.GetValue<string>());
+    }
+
+    private JsonObject PickInstall(string server)
+    {
+        string? chosen = null;
+        _owner.Dispatcher.Invoke(() =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Texts.App("launchPickInstall") };
+            if (dlg.ShowDialog(_owner) == true) chosen = dlg.FolderName;
+        });
+        if (chosen is null) return LaunchState(server);
+        if (!DedicatedServer.IsInstall(chosen)) throw new InvalidOperationException(Texts.App("launchNotInstall"));
+        return LaunchSet(new JsonObject { ["server"] = server, ["install"] = chosen });
+    }
+
+    private JsonObject LaunchScript(string server, bool start)
+    {
+        var o = Launcher.Options(_settings);
+        var path = start ? Launcher.Start(_ws.ProfileDir, server, o) : Launcher.WriteScript(_ws.ProfileDir, server, o);
+        var res = LaunchState(server);
+        res["written"] = path;
+        return res;
+    }
+
+    private async Task<JsonNode?> DownloadSteamCmdAsync()
+    {
+        var exe = await DedicatedServer.DownloadSteamCmdAsync(DedicatedServer.DefaultSteamCmdDir);
+        lock (_gate)
+        {
+            _settings.SteamCmd = exe;
+            _settings.Save();
+        }
+        return new JsonObject { ["steamCmd"] = exe };
+    }
+
+    private async Task<JsonNode?> LaunchUpdateAsync(JsonObject p)
+    {
+        var server = p["server"]!.GetValue<string>();
+        ServerConfig cfg;
+        LaunchOptions o;
+        string profile;
+        lock (_gate)
+        {
+            if (_updating) throw new InvalidOperationException(Texts.App("launchBusy"));
+            cfg = _ws.Open(server);
+            o = Launcher.Options(_settings);
+            profile = _ws.ProfileDir;
+            _updating = true;
+        }
+        try
+        {
+            void Log(string line) => Push?.Invoke(new JsonObject { ["event"] = "launchLog", ["text"] = line }.ToJsonString(Catalog.Json));
+            var r = await Task.Run(() => Launcher.UpdateAsync(cfg, profile, o, Log));
+            lock (_gate)
+            {
+                _ws.AllMods(refresh: true);
+                var res = new JsonObject
+                {
+                    ["ok"] = r.Ok,
+                    ["items"] = ToNode(r.Items),
+                    ["synced"] = ToNode(r.Synced),
+                    ["exitCode"] = r.ExitCode,
+                };
+                res["state"] = LaunchState(server);
+                return res;
+            }
+        }
+        finally
+        {
+            lock (_gate) _updating = false;
+        }
+    }
+
     private JsonNode? SetDirty(int count)
     {
         DirtyCount = count;
@@ -291,6 +449,12 @@ public sealed class Settings
     public string? Lang { get; set; }
     public string? Profile { get; set; }
     public string? Server { get; set; }
+    /// <summary>Dedicated server folder used by "Start"; null = found in a Steam library.</summary>
+    public string? ServerInstall { get; set; }
+    public string? SteamCmd { get; set; }
+    public bool? UpdateMods { get; set; }
+    public bool? SteamMode { get; set; }
+    public int? MemoryGb { get; set; }
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "settings.json");

@@ -5,6 +5,7 @@ let seq = 0;
 const waits = new Map();
 window.chrome.webview.addEventListener('message', e => {
   const m = e.data;
+  if (m.event) { window.dispatchEvent(new CustomEvent('host:' + m.event, { detail: m })); return; }
   const w = waits.get(m.id);
   if (!w) return;
   waits.delete(m.id);
@@ -23,7 +24,7 @@ const S = {
   init: null, texts: { app: {}, err: {} }, lang: 'uk',
   server: null, data: null, byId: new Map(), section: null,
   pending: new Map(), errors: new Map(), query: '', changedOnly: false,
-  view: 'settings', spawnDirty: false,
+  view: 'settings', spawnDirty: false, modsDirty: false,
 };
 const $ = id => document.getElementById(id);
 
@@ -84,6 +85,8 @@ function applyTexts() {
   applyTheme();
   updateSave();
   if (window.MapView) window.MapView.texts();
+  if (window.ModsView) window.ModsView.texts();
+  if (window.LaunchView) window.LaunchView.texts();
 }
 
 // ---------- start ----------
@@ -116,16 +119,18 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', launch: 'tabLaunch' };
 function showView(v) {
-  S.view = v === 'map' ? 'map' : 'settings';
+  S.view = v in VIEWS ? v : 'settings';
   localStorage.setItem('view', S.view);
-  $('view-settings').hidden = S.view !== 'settings';
-  $('view-map').hidden = S.view !== 'map';
-  $('tabSettings').classList.toggle('active', S.view === 'settings');
-  $('tabMap').classList.toggle('active', S.view === 'map');
-  $('tabSettings').setAttribute('aria-current', S.view === 'settings' ? 'page' : 'false');
-  $('tabMap').setAttribute('aria-current', S.view === 'map' ? 'page' : 'false');
+  for (const [name, tab] of Object.entries(VIEWS)) {
+    $('view-' + name).hidden = S.view !== name;
+    $(tab).classList.toggle('active', S.view === name);
+    $(tab).setAttribute('aria-current', S.view === name ? 'page' : 'false');
+  }
   if (S.view === 'map' && window.MapView) window.MapView.show();
+  if (S.view === 'mods' && window.ModsView) window.ModsView.show();
+  if (S.view === 'launch' && window.LaunchView) window.LaunchView.show();
 }
 
 function setProfile(profile, servers, preferred) {
@@ -156,6 +161,8 @@ function applyState(data, keepPending = false) {
   S.byId = new Map(data.options.map(o => [o.id, o]));
   if (!keepPending) { S.pending.clear(); S.errors.clear(); }
   if (window.MapView) window.MapView.serverChanged(keepPending);
+  if (window.ModsView) window.ModsView.serverChanged(keepPending);
+  if (window.LaunchView) window.LaunchView.serverChanged();
   if (!S.section || !data.sections.some(s => s.id === S.section)) S.section = data.sections[0]?.id ?? null;
   renderBanners();
   renderNav();
@@ -241,6 +248,8 @@ function renderMain() {
   }
   if (S.changedOnly) list = list.filter(differsFromDefault);
   main.append(title);
+  if (!words.length && S.section === 'server._mods')
+    main.append(el('div', { class: 'banner info' }, el('button', { class: 'btn sm', type: 'button', onclick: () => showView('mods') }, icon('puzzle'), el('span', { text: t('modsGoTo') }))));
   if (!list.length) { main.append(el('div', { class: 'empty', text: '—' })); return; }
   const secName = new Map(S.data.sections.map(s => [s.id, s.name]));
   for (const o of list) main.append(card(o, words.length ? secName.get(o.section) : null));
@@ -359,7 +368,7 @@ function renderNavDots() {
 }
 
 function updateSave() {
-  const n = S.pending.size + (S.spawnDirty ? 1 : 0);
+  const n = S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
   $('saveText').textContent = n ? t('saveN', n) : t('save');
   $('save').disabled = n === 0 || S.errors.size > 0;
   $('discard').hidden = n === 0;
@@ -368,9 +377,15 @@ function updateSave() {
 
 // ---------- actions ----------
 async function save() {
-  if (!S.pending.size && !S.spawnDirty) { toast(t('nothingToSave')); return; }
+  if (!S.pending.size && !S.spawnDirty && !S.modsDirty) { toast(t('nothingToSave')); return; }
   if (S.pending.size) await saveOptions();
+  // Spawns before mods: saving mods may add or remove regions of mod maps in the same file.
   if (S.spawnDirty && window.MapView) await window.MapView.save();
+  if (S.modsDirty && window.ModsView && await window.ModsView.save()) {
+    await guard(() => load(S.server, true));
+    if (window.MapView) window.MapView.reload();
+    if (window.LaunchView) window.LaunchView.serverChanged();
+  }
 }
 
 async function saveOptions() {
@@ -393,7 +408,7 @@ async function saveOptions() {
 }
 
 function confirmLeave() {
-  return (S.pending.size === 0 && !S.spawnDirty) || window.confirm(t('unsaved'));
+  return (S.pending.size === 0 && !S.spawnDirty && !S.modsDirty) || window.confirm(t('unsaved'));
 }
 
 async function showBackups() {
@@ -419,6 +434,7 @@ async function showBackups() {
             $('dlg').close();
             applyState(r.state);
             if (window.MapView) window.MapView.reload();
+            if (window.ModsView) window.ModsView.reload();
             toast(t('restored', r.before));
           },
         }))))));
@@ -447,10 +463,13 @@ $('save').addEventListener('click', save);
 $('discard').addEventListener('click', () => {
   S.pending.clear(); S.errors.clear(); renderNav(); renderMain();
   if (S.spawnDirty && window.MapView) window.MapView.discard();
+  if (S.modsDirty && window.ModsView) window.ModsView.discard();
   updateSave();
 });
 $('tabSettings').addEventListener('click', () => showView('settings'));
 $('tabMap').addEventListener('click', () => showView('map'));
+$('tabMods').addEventListener('click', () => showView('mods'));
+$('tabLaunch').addEventListener('click', () => showView('launch'));
 $('themeBtn').addEventListener('click', cycleTheme);
 $('server').addEventListener('change', e => {
   if (!confirmLeave()) { e.target.value = S.server; return; }
@@ -483,6 +502,6 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('search').focus(); $('search').select(); }
 });
 
-window.App = { S, call, t, el, icon, toast, guard, updateSave, $ };
+window.App = { S, call, t, el, icon, toast, guard, updateSave, $, showView };
 applyTheme();
 start().then(() => showView(localStorage.getItem('view') || 'settings')).catch(e => toast(e.message, true));

@@ -11,7 +11,9 @@
 - **Змінюється лише текст значення.** Коментарі, порядок рядків і невідомі ключі лишаються як були.
 - Пошук за назвою, ключем або описом; фільтр «лише змінені»; скидання до типового значення.
 - **Карта появи**: карта світу з гри з точками появи всіх регіонів (`<назва>_spawnregions.lua`). Регіони карт можна вмикати, вимикати й переставляти. У власному регіоні (`<назва>_spawnpoints.lua`) точки ставляться кліком і перетягуються мишею, окремо для кожної професії. Програма перевіряє файли так само, як гра: потрібна хоча б одна точка «unemployed».
-- **MCP-сервер у тому самому `.exe`**: Claude чи інший ШІ-клієнт може читати й змінювати налаштування та точки появи з тими самими перевірками й резервними копіями.
+- **Моди сервера**: список усіх встановлених модів (Workshop і локальні), кнопка «Мої активні моди з гри» (бере моди, увімкнені в головному меню гри) і порядок завантаження. Програма заповнює `Mods=`, `WorkshopItems=` і `Map=` так само, як екран сервера в грі: ставить потрібні моди (`require=`) перед тими, кому вони потрібні, додає карти модів перед Muldraugh, KY і їхні регіони появи. Вона перевіряє, чи гра завантажить мод (версія гри, несумісні моди, моди для Build 41). Локальні моди, яких немає у профілі сервера, копіює в його теку `mods`.
+- **Запуск окремого виділеного сервера**: перед стартом steamcmd (офіційна програма Valve, вхід анонімний) завантажує нові версії модів з `WorkshopItems=` у папку сервера. Потім сервер запускається у власному вікні з вашим профілем і назвою сервера. Програма записує скрипт `<профіль>\pzcfg-launch\<сервер>.bat`, який робить те саме й без неї. Режим без Steam теж є: тоді моди ще й копіюються в теку `mods` профілю. Сервер, створений у грі через «Хост», цього не потребує: його моди оновлює Steam.
+- **MCP-сервер у тому самому `.exe`**: Claude чи інший ШІ-клієнт може читати й змінювати налаштування, моди та точки появи з тими самими перевірками й резервними копіями.
 - Темна й світла тема (або як у системі).
 
 ### Знімки екрана
@@ -21,6 +23,8 @@
 | ![Налаштування сервера](docs/screenshots/settings.png) | ![Карта з точками появи всіх регіонів](docs/screenshots/spawn-map.png) |
 | **Власний регіон: точки кліком і перетягуванням** | **Світла тема** |
 | ![Редактор власного регіону](docs/screenshots/spawn-editor.png) | ![Світла тема](docs/screenshots/light-theme.png) |
+| **Моди: свої активні моди з гри на сервер** | **Запуск окремого сервера з оновленням модів** |
+| ![Моди сервера](docs/screenshots/mods.png) | ![Запуск окремого сервера](docs/screenshots/launch.png) |
 
 Підкладка карти на знімках — зображення з гри Project Zomboid (© The Indie Stone); програма бере його з вашої встановленої гри і з собою не поширює.
 
@@ -62,6 +66,8 @@ claude mcp add pz-server-config -- "C:\шлях\до\PzServerConfig.exe" --mcp -
 - `list_servers`, `list_sections` — сервери й розділи;
 - `get_options` — пошук і фільтри, зокрема «відрізняється від типового»;
 - `get_option`, `set_options` — читання й зміна опцій; `set_options` перевіряє всі значення і не пише нічого, якщо бодай одне недійсне;
+- `list_mods`, `set_server_mods` — моди сервера: перегляд, перевірка, «мої активні моди з гри», додати чи прибрати мод (з `preview` — лише показати, що буде записано);
+- `update_workshop_mods`, `start_server` — оновити моди Workshop через steamcmd і запустити окремий сервер;
 - `get_spawns` — регіони появи, доступні карти, професії, опція SpawnPoint;
 - `set_spawn_regions` — список регіонів і їхній порядок;
 - `set_spawn_points` — точки власного регіону (створює регіон і файл, якщо їх немає);
@@ -109,7 +115,9 @@ A Windows app for setting up a **Project Zomboid (Build 42)** server. It edits `
 - **Only the value text changes.** Comments, line order and unknown keys stay as they were.
 - Search by name, key or description; a "changed only" filter; reset to default.
 - **Spawn map**: the game's world map with the spawn points of every region (`<name>_spawnregions.lua`). Map regions can be added, removed and reordered; in an own region (`<name>_spawnpoints.lua`) points are placed by clicking and dragged with the mouse, per profession. Files are checked like the game checks them (at least one "unemployed" point).
-- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings and spawn points with the same checks and backups (`get_spawns`, `set_spawn_regions`, `set_spawn_points`).
+- **Server mods**: every installed mod (Workshop and local), a "My active mods from the game" button (the mods enabled in the game main menu) and load order. The app fills `Mods=`, `WorkshopItems=` and `Map=` the way the game's server screen does: required mods (`require=`) go before the mods that need them, mod maps go before Muldraugh, KY with their spawn regions. It checks whether the game will load each mod (game version, incompatible mods, Build 41 mods) and copies local mods the server profile lacks into its `mods` folder.
+- **Starting a separate dedicated server**: before the start, steamcmd (Valve's official tool, anonymous login) downloads new versions of the `WorkshopItems=` mods into the server folder; then the server starts in its own window with your profile and server name. The app writes `<profile>\pzcfg-launch\<server>.bat`, which does the same without the app. A no-Steam mode copies the mods into the profile's `mods` folder too. A server hosted from the game does not need this: Steam updates its mods.
+- **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings, mods and spawn points with the same checks and backups (`list_mods`, `set_server_mods`, `update_workshop_mods`, `start_server`, `get_spawns`, `set_spawn_regions`, `set_spawn_points`).
 - Dark and light themes (or follow the system).
 
 Screenshots are in the Ukrainian section above (the map picture there is the game's own, © The Indie Stone; the app reads it from your install and does not ship it).

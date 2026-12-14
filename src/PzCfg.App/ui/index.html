@@ -28,6 +28,10 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v2.5a1.5 1.5 0 0 0 3 0V3h2a2 2 0 0 1 2 2v4h-2.5a1.5 1.5 0 0 0 0 3H21v7a2 2 0 0 1-2 2h-4v-2.5a1.5 1.5 0 0 0-3 0V21H5a2 2 0 0 1-2-2v-4h2.5a1.5 1.5 0 0 0 0-3H3V5a2 2 0 0 1 2-2h5Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8L7 4Z"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v5h7M8 21v-7h8v7"/></symbol>
   </defs>
 </svg>
@@ -37,6 +41,8 @@
     <img class="logo" src="icon.png" alt="">
     <button class="rail-btn" data-view="settings" id="tabSettings"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
     <button class="rail-btn" data-view="map" id="tabMap"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
+    <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
+    <button class="rail-btn" data-view="launch" id="tabLaunch"><svg><use href="#i-play"/></svg><span data-t="viewLaunch"></span></button>
     <button class="rail-btn" id="backupsBtn"><svg><use href="#i-history"/></svg><span data-t="backups"></span></button>
     <button class="rail-btn" id="mcpBtn"><svg><use href="#i-plug"/></svg><span>MCP</span></button>
     <div class="rail-fill"></div>
@@ -88,11 +94,18 @@
         <div id="mapNote" class="map-note" hidden></div>
       </div>
     </section>
+    <section class="view" id="view-mods" hidden>
+      <aside class="side mods-side" id="modsSide"></aside>
+      <main id="modsMain" class="main mods-main" tabindex="-1"></main>
+    </section>
+      <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="btn" data-t="close"></button></form></dialog>
 <script src="app.js"></script>
 <script src="map.js"></script>
+<script src="mods.js"></script>
+<script src="launch.js"></script>
 </body>
 </html>

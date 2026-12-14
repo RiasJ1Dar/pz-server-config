@@ -293,3 +293,54 @@ pre.cmd { background: var(--surface-2); border: 1px solid var(--line); padding: 
   position: absolute; left: 12px; top: 12px; right: 12px; max-width: 640px; padding: 8px 12px; border-radius: var(--r);
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--warn); color: var(--warn); font-size: 13px;
 }
+
+/* ---------- mods ---------- */
+.mods-side { width: 380px; }
+.mods-side .panel { min-height: 0; }
+.mods-side .grow { flex: 1; min-height: 0; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-sm); overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--muted); min-height: 28px; }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button.on { background: var(--chg-bg); color: var(--text); font-weight: 600; }
+.seg button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.modlist { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+.modrow { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; align-items: start; padding: 6px 8px; border-radius: var(--r-sm); border: 1px solid transparent; cursor: pointer; }
+.modrow:hover { background: var(--surface-2); }
+.modrow.on { background: var(--chg-bg); border-color: color-mix(in srgb, var(--chg) 30%, transparent); }
+.modrow input { margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--chg); cursor: pointer; }
+.modrow .nm { font-weight: 500; overflow-wrap: anywhere; }
+.modrow .sub { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 11px; color: var(--faint); }
+.modrow .sub code { font-size: 11px; color: var(--faint); }
+.badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.srvmods { list-style: none; margin: 0 0 var(--s4); padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: mod; }
+.srvmod { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
+.srvmod.auto { border-style: dashed; }
+.srvmod.bad { border-color: color-mix(in srgb, var(--err) 60%, transparent); box-shadow: inset 3px 0 0 var(--err); }
+.srvmod .no { color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
+.srvmod .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.srvmod .head .nm { font-weight: 600; overflow-wrap: anywhere; }
+.srvmod .head code { color: var(--faint); }
+.srvmod .acts { display: flex; gap: 0; }
+.srvmod .acts .btn { min-height: 28px; min-width: 28px; padding: 4px; }
+.srvmod .notes { grid-column: 2 / span 2; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.note { color: var(--muted); }
+.note.warn { color: var(--warn); }
+.note.error { color: var(--err); }
+.mods-main .panel { margin-bottom: var(--s3); }
+.mods-main .panel code.val { display: block; padding: 6px 8px; background: var(--surface-2); border-radius: var(--r-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+.copies { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- start view ---------- */
+.launch-main { max-width: 980px; }
+.launch-main .panel { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.launch-path { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.launch-path code.val { flex: 1; min-width: 240px; word-break: break-all; }
+.launch-field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.launch-field input[type=text] { flex: 1; min-width: 240px; }
+.launch-field input[type=number] { width: 90px; }
+.launch-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.launch-check input { margin-top: 3px; }
+.launch-check span { display: flex; flex-direction: column; gap: 2px; }
+.launch-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.launch-log { max-height: 260px; overflow: auto; margin: 0; padding: 8px 10px; border-radius: var(--r); background: var(--surface-2);
+  border: 1px solid var(--line); font: 12px/1.45 var(--mono, ui-monospace, Consolas, monospace); white-space: pre-wrap; }

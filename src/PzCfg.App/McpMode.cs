@@ -29,7 +29,11 @@ public static class McpMode
                     "Values are checked like the game checks them, and every save makes a backup first. " +
                     "Changes take effect on the next server start. Use list_servers first, then find options with get_options. " +
                     "Spawn regions and spawn points (<name>_spawnregions.lua, <name>_spawnpoints.lua): get_spawns, set_spawn_regions, set_spawn_points. " +
-                    "Coordinates are world squares (x, y) and floor z, the same numbers the game shows on its map.";
+                    "Coordinates are world squares (x, y) and floor z, the same numbers the game shows on its map. " +
+                    "Mods: list_mods shows installed mods, the server's Mods= list and the mods the player enabled in the game; " +
+                    "set_server_mods sets the list and fills WorkshopItems=, Map= and mod map spawn regions the way the game does. " +
+                    "A separate dedicated server (not one hosted from the game): update_workshop_mods downloads or updates the WorkshopItems= mods with steamcmd, " +
+                    "start_server writes a start script (it updates the mods first) and starts the server in its own console window.";
             })
             .WithStdioServerTransport()
             .WithTools<PzTools>();
@@ -48,6 +52,7 @@ public sealed class McpContext
     public McpContext(CliOptions o)
     {
         Workspace = new Workspace(o.Profile is not null && Directory.Exists(o.Profile) ? o.Profile : null);
+        if (Launcher.Options(Settings.Load(), o.Install).InstallDir is { Length: > 0 } inst) Workspace.ServerInstallDir = inst;
         Lang = o.Lang is not null && AppTexts.Languages.Contains(o.Lang) ? o.Lang : "en";
         DefaultServer = o.Server;
     }
@@ -331,6 +336,141 @@ public sealed class PzTools(McpContext ctx)
                 list.Points.Add(new SpawnPoint(p.X, p.Y, p.Z));
             }
             return SaveSpawns(cfg, regions, lang);
+        }
+    }
+
+    [McpServerTool(Name = "list_mods", ReadOnly = true, Idempotent = true)]
+    [Description("Mods for a server: its Mods= list in load order with checks (missing requirements, wrong game version, incompatible pairs, Build 41 mods), " +
+        "WorkshopItems= and Map= as the app would write them, the mods the player has enabled in the game main menu (mods\\default.txt), " +
+        "and installed mods (Workshop downloads and local mods) matching a query.")]
+    public string ListMods(
+        [Description("Words to find installed mods by name, id or Workshop id; empty lists none (use \"*\" for all)")] string? query = null,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Re-scan the mod folders")] bool refresh = false,
+        [Description("Language of notes: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var st = ModsApi.State(ctx.Workspace, cfg, AppTexts.Load(Lang(lang)), refresh);
+            var words = (query ?? "").Trim() == "*" ? [] : (query ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var found = string.IsNullOrWhiteSpace(query) ? [] : st.Installed
+                .Where(m => words.All(w => (m.Name + "\n" + m.Id + "\n" + m.WorkshopId).ToLowerInvariant().Contains(w)))
+                .ToList();
+            return Json(new
+            {
+                server = st.Server,
+                profile = st.Profile,
+                playerProfile = st.PlayerProfile,
+                serverMods = st.ServerMods,
+                plan = st.Current,
+                playerActive = st.PlayerActive,
+                installedCount = st.Installed.Count,
+                installed = found.Take(200).Select(m => new { m.Id, m.Name, m.Source, m.WorkshopId, m.Fits, m.OldLayout, m.Require, m.Maps }),
+                more = Math.Max(0, found.Count - 200),
+            });
+        }
+    }
+
+    [McpServerTool(Name = "set_server_mods", Destructive = false, Idempotent = true)]
+    [Description("Sets the server's mods. Mods= gets the ids in this order with each mod's required mods put before it; WorkshopItems= gets the Workshop ids " +
+        "(the server downloads them, joining players get them); map mods go to the front of Map= and their spawn regions are added. " +
+        "Local mods (not from the Workshop) are copied into the server profile's mods folder when that profile is not the player's. " +
+        "Nothing is written while a check fails (missing requirement, wrong game version, incompatible pair, Build 41 mod). Backs up first; takes effect on the next server start.")]
+    public string SetServerMods(
+        [Description("Mod ids in load order; replaces the list. Leave out with fromGame, add or remove.")] string[]? mods = null,
+        [Description("Start from the mods the player enabled in the game main menu")] bool fromGame = false,
+        [Description("Mod ids to add at the end")] string[]? add = null,
+        [Description("Mod ids to take away")] string[]? remove = null,
+        [Description("Copy local mods into the server profile's mods folder")] bool copyLocal = true,
+        [Description("Only show what would be written")] bool preview = false,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Language of notes: uk or en")] string? lang = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var texts = AppTexts.Load(Lang(lang));
+            var list = mods?.ToList()
+                ?? (fromGame ? ServerMods.PlayerActive(ctx.Workspace.PlayerProfileDir) : ServerMods.ParseList(cfg.Ini.Get("Mods")));
+            foreach (var a in add ?? []) if (!list.Contains(a)) list.Add(a);
+            foreach (var r in remove ?? []) list.Remove(r);
+            var plan = ModsApi.Plan(ctx.Workspace, cfg, list);
+            if (preview) return Json(new { preview = true, plan = ModsApi.View(plan, texts) });
+            var res = ServerMods.Apply(cfg, ctx.Workspace.Schema, plan, ctx.Workspace.AllMods(), ctx.Workspace.GameDir, copyLocal);
+            if (res.Copied.Count > 0) ctx.Workspace.AllMods(refresh: true);
+            return Json(new
+            {
+                ok = res.Ok,
+                error = res.Error is null ? null : texts.Error(new ValueError(res.Error)),
+                backup = res.BackupDir,
+                copied = res.Copied,
+                spawnRegionsChanged = res.SpawnsChanged,
+                plan = ModsApi.View(res.Plan, texts),
+                note = res.Ok ? "Takes effect on the next server start." : "Nothing was written.",
+            });
+        }
+    }
+
+    [McpServerTool(Name = "update_workshop_mods", Destructive = false, Idempotent = true)]
+    [Description("For a separate dedicated server: downloads or updates the server's WorkshopItems= with steamcmd (anonymous login) into the server's " +
+        "steamapps\\workshop folder, where the server looks for them. With nosteam the mods are also copied into the profile's mods folder, " +
+        "because a server started without Steam finds mods only there. Can take minutes on the first run. Not needed for a server hosted from the game: Steam updates its mods.")]
+    public async Task<string> UpdateWorkshopMods(
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Dedicated server folder (with java\\projectzomboid.jar); default: the app's setting or a Steam library")] string? install = null,
+        [Description("steamcmd.exe or its folder; default: the app's setting")] string? steamcmd = null,
+        [Description("The server runs without Steam (StartServer64_nosteam): also copy the mods into the profile")] bool? nosteam = null)
+    {
+        ServerConfig cfg;
+        LaunchOptions o;
+        lock (ctx.Gate)
+        {
+            cfg = Open(server);
+            o = Launcher.Options(Settings.Load(), install, steamcmd, steam: nosteam is null ? null : !nosteam.Value);
+        }
+        if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
+        if (o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= (the app can download it in the Start view).");
+        var log = new List<string>();
+        var r = await Launcher.UpdateAsync(cfg, ctx.Workspace.ProfileDir, o, line => { lock (log) log.Add(line); });
+        return Json(new
+        {
+            ok = r.Ok,
+            items = r.Items,
+            copiedToProfile = r.Synced,
+            workshopDir = DedicatedServer.WorkshopContentDir(o.InstallDir),
+            log = log.TakeLast(40),
+        });
+    }
+
+    [McpServerTool(Name = "start_server", Destructive = false)]
+    [Description("Starts a separate dedicated server with this profile and server name in its own console window. It writes <profile>\\pzcfg-launch\\<server>.bat, " +
+        "which first updates the Workshop mods with steamcmd (unless updateMods=false) and then runs the server like StartServer64.bat. " +
+        "With scriptOnly it only writes the script. Stop the server by typing quit in its window.")]
+    public string StartServer(
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Only write the start script, do not run it")] bool scriptOnly = false,
+        [Description("Update Workshop mods with steamcmd before the start")] bool? updateMods = null,
+        [Description("Run without Steam (mods copied into the profile; players cannot get Workshop mods from the server)")] bool? nosteam = null,
+        [Description("Java heap in GB; default: half the RAM, 2..8")] int? memoryGb = null,
+        [Description("Dedicated server folder; default: the app's setting or a Steam library")] string? install = null,
+        [Description("steamcmd.exe or its folder; default: the app's setting")] string? steamcmd = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var o = Launcher.Options(Settings.Load(), install, steamcmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb);
+            if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
+            if (o.UpdateMods && o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= or updateMods=false.");
+            var path = scriptOnly ? Launcher.WriteScript(ctx.Workspace.ProfileDir, cfg.Name, o) : Launcher.Start(ctx.Workspace.ProfileDir, cfg.Name, o);
+            return Json(new
+            {
+                started = !scriptOnly,
+                script = path,
+                options = o,
+                workshopItems = DedicatedServer.WorkshopIds(cfg),
+                note = scriptOnly ? "Run the script to start the server." : "The server is starting in its own window; it is ready when the log shows *** SERVER STARTED ***.",
+            });
         }
     }
 
