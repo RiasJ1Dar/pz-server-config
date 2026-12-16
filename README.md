@@ -32,8 +32,10 @@
 | ![Редактор власного регіону](docs/screenshots/spawn-editor.png) | ![Світла тема](docs/screenshots/light-theme.png) |
 | **Моди: свої активні моди з гри на сервер** | **Запуск окремого сервера з оновленням модів** |
 | ![Моди сервера](docs/screenshots/mods.png) | ![Запуск окремого сервера](docs/screenshots/launch.png) |
+| **Детальна карта: будинки за призначенням** | **Ізометрія місця появи** |
+| ![Детальна карта з легендою](docs/screenshots/detail-map.png) | ![Ізометрія ділянки з точками появи](docs/screenshots/iso-view.png) |
 
-Підкладка карти на знімках — зображення з гри Project Zomboid (© The Indie Stone); програма бере його з вашої встановленої гри і з собою не поширює.
+Підкладка карти, файли карти й спрайти ізометрії на знімках — з гри Project Zomboid (© The Indie Stone); програма бере їх з вашої встановленої гри і з собою не поширює.
 
 ### Завантаження
 
@@ -139,7 +141,7 @@ A Windows app for setting up a **Project Zomboid (Build 42)** server. It edits `
 - **An MCP server in the same `.exe`** (`--mcp`): Claude or another AI client can read and change settings, mods and spawn points with the same checks and backups (`list_mods`, `set_server_mods`, `update_workshop_mods`, `start_server`, `get_spawns`, `set_spawn_regions`, `set_spawn_points`, `get_players`, `edit_player`, `ban`, `save_role`, `delete_role`, `set_default_role`, `enable_rcon`, `online_players`, `rcon`, `map_picture`, `place_view`).
 - Dark and light themes (or follow the system).
 
-Screenshots are in the Ukrainian section above (the map picture there is the game's own, © The Indie Stone; the app reads it from your install and does not ship it).
+Screenshots are in the Ukrainian section above (the map picture, map files and isometric sprites there are the game's own, © The Indie Stone; the app reads them from your install and does not ship them).
 
 Downloads: `PzServerConfig.exe` (≈ 5 MB) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 60 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
 
