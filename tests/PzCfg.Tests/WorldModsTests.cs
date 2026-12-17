@@ -86,6 +86,9 @@ public class WorldModsTests : IDisposable
         Assert.Equal([new WorldSpawn(8190, 12380, -13, true), new WorldSpawn(10601, 9312, -1, true)], WorldMods.Spawns(Path.Combine(root, "m")));
         Write(@"m\42\worlded-spawns.json", """{"api": 1, "spawns": [{"kind": "start", "x": 8000, "y": 12000, "z": 0}, {"kind": "basement", "index": 0, "x": 8190, "y": 12380, "z": -13}]}""");
         Assert.Equal([new WorldSpawn(8000, 12000, 0, false)], WorldMods.Spawns(Path.Combine(root, "m")));
+        // The editor's api/mod_spawns answer for an old mod: a point it could not check for free floor is a guess
+        var answer = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse("""{"api": 1, "source": "lua", "spawns": [{"kind": "basement", "x": 8179, "y": 12426, "z": -13, "room": "hall", "free": true}, {"kind": "basement", "x": 6034, "y": 5415, "z": -4, "free": false}], "missing": []}""")!;
+        Assert.Equal([new WorldSpawn(8179, 12426, -13, true), new WorldSpawn(6034, 5415, -4, true, true)], WorldMods.SpawnRows(answer, uncheckedIsGuess: true));
         Write(@"m\42\worlded-spawns.json", """{"api": 2, "spawns": []}""");  // a format this app does not know: as before
         Assert.Equal(2, WorldMods.Spawns(Path.Combine(root, "m")).Count);
     }

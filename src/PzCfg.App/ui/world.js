@@ -152,7 +152,7 @@ window.WorldView = (() => {
 
   // New characters start in this mod's bunkers: the server's spawn regions become one region with its points.
   async function spawnHere(m) {
-    const old = m.spawns.some(p => p.guess) ? '\n\n' + t('worldSpawnGuess') : '';
+    const old = (m.spawns.some(p => p.guess) ? '\n\n' + t('worldSpawnGuess') : '') + (m.spawnMissing ? '\n\n' + t('worldSpawnMissing', m.spawnMissing) : '');
     if (!window.confirm(t('worldSpawnConfirm', A.S.server, m.name) + old)) return;
     const r = await busy(() => call('worldSpawnSet', { server: A.S.server, mod: m.id }));
     if (!r) return;
@@ -196,6 +196,7 @@ window.WorldView = (() => {
       if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
       if (m.spawns.length && m.spawnHere) chip.append(' ', el('span', { class: 'ok-text', title: t('worldSpawnHereTitle', spawnText(m)), text: t('worldSpawnHere') }));
       if (m.spawns.some(p => p.guess) && m.inMods) chip.append(' ', el('span', { class: 'warn-text', title: t('worldSpawnGuess'), text: '⚠ ' + t('worldSpawnOld') }));
+      else if (m.spawnMissing && m.inMods) chip.append(' ', el('span', { class: 'warn-text', title: t('worldSpawnMissing', m.spawnMissing), text: '⚠ ' + t('worldSpawnOld') }));
       else if (m.spawns.length && m.inMods) chip.append(' ', el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, title: t('worldSpawnTitle', spawnText(m)), onclick: () => spawnHere(m) }, icon('pin'), el('span', { text: t('worldSpawnSet') })));
       box.append(chip);
     }
@@ -315,6 +316,13 @@ window.WorldView = (() => {
       rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }),
       space);
   }
+
+  // The editor answers for old mods' spawns (api/mod_spawns) only once it runs: ask again when it says it is ready.
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (d && d.source === 'pzwe' && d.type === 'ready' && A.S.view === 'world' && W.state?.mods?.some(m => m.spawns.some(p => p.guess)))
+      guard(() => load(true));
+  });
 
   return {
     backupsSection,

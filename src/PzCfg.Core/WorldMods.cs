@@ -210,16 +210,7 @@ public static class WorldMods
         var file = Path.Combine(V42(dir), "worlded-spawns.json");
         try
         {
-            if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject j && j["api"]?.GetValue<int>() == 1 && j["spawns"] is JsonArray a)
-            {
-                // The project's own start point (kind "start"), when there is one, is where players start; else the basements.
-                var rows = a.OfType<JsonObject>().ToList();
-                var start = rows.Where(e => e["kind"]?.GetValue<string>() == "start").ToList();
-                foreach (var e in start.Count > 0 ? start : rows.Where(e => (e["kind"]?.GetValue<string>() ?? "basement") == "basement"))
-                    if (e["x"]?.GetValue<int>() is { } x && e["y"]?.GetValue<int>() is { } y && e["z"]?.GetValue<int>() is { } z)
-                        list.Add(new WorldSpawn(x, y, z, z < 0));
-                if (list.Count > 0) return list;
-            }
+            if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject j && SpawnRows(j) is { Count: > 0 } rows) return rows;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException) { list.Clear(); }
         var boxes = new List<(int X1, int Y1, int X2, int Y2)>();
@@ -245,6 +236,24 @@ public static class WorldMods
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
+        return list;
+    }
+
+    /// <summary>
+    /// The rows of worlded-spawns.json, or of the editor's api/mod_spawns answer (api 1): the project's own start point
+    /// (kind "start") when there is one, else a point in each basement. With <paramref name="uncheckedIsGuess"/> (the editor's
+    /// answer for an old mod) a point it could not check for free floor (free: false) counts as a guess.
+    /// Empty for a format this app does not know.
+    /// </summary>
+    public static List<WorldSpawn> SpawnRows(JsonObject j, bool uncheckedIsGuess = false)
+    {
+        var list = new List<WorldSpawn>();
+        if (j["api"]?.GetValue<int>() != 1 || j["spawns"] is not JsonArray a) return list;
+        var rows = a.OfType<JsonObject>().ToList();
+        var start = rows.Where(e => e["kind"]?.GetValue<string>() == "start").ToList();
+        foreach (var e in start.Count > 0 ? start : rows.Where(e => (e["kind"]?.GetValue<string>() ?? "basement") == "basement"))
+            if (e["x"]?.GetValue<int>() is { } x && e["y"]?.GetValue<int>() is { } y && e["z"]?.GetValue<int>() is { } z)
+                list.Add(new WorldSpawn(x, y, z, z < 0, uncheckedIsGuess && e["free"]?.GetValue<bool>() == false));
         return list;
     }
 

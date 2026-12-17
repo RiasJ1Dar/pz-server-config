@@ -65,6 +65,39 @@ public sealed partial class Bridge
         };
     }
 
+    /// <summary>The embedded editor's points for a mod built before it wrote worlded-spawns.json, by folder and fingerprint.</summary>
+    private readonly Dictionary<string, (string Key, List<WorldSpawn> Spawns, int Missing)> _editorSpawns = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where players can start in a world mod. A mod without worlded-spawns.json gets its points from the embedded editor
+    /// (0.5.3+, api/mod_spawns, counted from its Basements.lua) when it runs; else the guessed lift stop or stairs.
+    /// Missing: basements the editor found no point in.
+    /// </summary>
+    private (List<WorldSpawn> Spawns, int Missing) ModSpawns(string dir)
+    {
+        var own = WorldMods.Spawns(dir);
+        if (!own.Any(x => x.Guess) || EditorHost is not { Running: true, Ready: { } ready } host
+            || !Version.TryParse(ready.Version, out var v) || v < new Version(0, 5, 3)) return (own, 0);
+        var key = WorldMods.Fingerprint(dir);
+        if (_editorSpawns.TryGetValue(dir, out var c) && c.Key == key) return (c.Spawns, c.Missing);
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            // Bridge calls run on the thread pool (Task.Run in the dispatcher), so waiting here cannot deadlock.
+            var j = host.ApiAsync("mod_spawns", new JsonObject { ["dir"] = dir }, null, cts.Token).GetAwaiter().GetResult() as JsonObject;
+            if (j is null) return (own, 0);
+            var rows = WorldMods.SpawnRows(j, uncheckedIsGuess: true);
+            var missing = (j["missing"] as JsonArray)?.Count ?? 0;
+            var spawns = rows.Count > 0 ? rows : own;
+            _editorSpawns[dir] = (key, spawns, missing);
+            return (spawns, missing);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            return (own, 0);
+        }
+    }
+
     private JsonObject WorldState(string server)
     {
         var cfg = _ws.Open(server);
@@ -83,7 +116,7 @@ public sealed partial class Bridge
             dst.TryGetValue(id, out var d);
             var m = s ?? d!;
             var linked = s is not null && d is not null && WorldMods.SameFolder(s.Dir, d.Dir);
-            var spawns = WorldMods.Spawns((d ?? s!).Dir);
+            var (spawns, missing) = ModSpawns((d ?? s!).Dir);
             list.Add(new JsonObject
             {
                 ["id"] = m.Id,
@@ -100,6 +133,7 @@ public sealed partial class Bridge
                 ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Fingerprint(s.Dir) == WorldMods.Fingerprint(d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
                 ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside, ["guess"] = x.Guess }).ToArray()),
+                ["spawnMissing"] = missing,
                 // Players start there: the server's only spawn region is this mod's points.
                 ["spawnHere"] = spawns.Count > 0 && regions is [{ Inline: true } only]
                     && only.Professions.SelectMany(p => p.Points).ToHashSet().SetEquals(spawns.Select(x => new SpawnPoint(x.X, x.Y, x.Z))),
@@ -148,7 +182,7 @@ public sealed partial class Bridge
         var dir = new[] { ProfileModsDir, EditorModsDir() }.Where(x => x is not null).Select(x => Path.Combine(x!, id))
             .FirstOrDefault(x => WorldMods.Read(x) is not null) ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
         var mod = WorldMods.Read(dir)!;
-        var points = WorldMods.Spawns(dir).Select(x => new SpawnPoint(x.X, x.Y, x.Z)).ToList();
+        var points = ModSpawns(dir).Spawns.Select(x => new SpawnPoint(x.X, x.Y, x.Z)).ToList();
         if (points.Count == 0) throw new InvalidOperationException(Texts.Error(new ValueError("world.noSpawn")));
         var region = new SpawnRegion { Name = mod.Name, Inline = true, Professions = [new SpawnProfession { Name = Spawns.Unemployed, Points = points }] };
         var r = Spawns.Save(cfg, [region]);
