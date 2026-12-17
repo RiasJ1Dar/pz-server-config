@@ -416,7 +416,7 @@
     "bsmFootprint": "Займе {0}×{1} клітинок, углиб рівнів: {2}",
     "bsmLift": "Ліфт бункера (окремий мод Bunker Lift): правий клік біля сходів або всередині — поверхня і рівні {0}. Везе й речі з підлоги поруч.",
     "bsmLiftTag": "ліфт",
-    "bsmLiftModGet": "Мод ще не встановлено. Підпишіться на Bunker Lift у Steam Workshop і поверніться сюди.",
+    "bsmLiftModGet": "Кнопка додасть його в Mods= і WorkshopItems= ({0}): сервер сам завантажить мод зі Steam Workshop, а гравці отримають його під час підключення.",
     "bsmLiftModAdd": "Додати Bunker Lift у Mods=",
     "bsmLiftModOff": "Ліфт у бункерах — окремий мод Bunker Lift (Steam Workshop, id {0}). Без нього в бункери спускаються сходами.",
     "bsmLiftModOn": "Ліфт у бункерах увімкнено: мод Bunker Lift є в Mods= сервера.",

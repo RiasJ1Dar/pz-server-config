@@ -96,6 +96,7 @@ public sealed partial class Bridge
         "bsmCheck" => BasementCheckAt(p),
         "bsmSave" => BasementSave(p),
         "bsmAddToMods" => BasementAddToMods(p),
+        "bsmAddLiftMod" => BasementAddLiftMod(p),
         "bsmNewWorld" => BasementNewWorld(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };

@@ -416,7 +416,7 @@
     "bsmFootprint": "Takes {0}×{1} squares, {2} level(s) deep",
     "bsmLift": "Bunker lift (the separate Bunker Lift mod): right-click by the stairs or inside to ride to the surface or level {0}, taking the items on the floor nearby.",
     "bsmLiftTag": "lift",
-    "bsmLiftModGet": "The mod is not installed yet. Subscribe to Bunker Lift on the Steam Workshop and come back here.",
+    "bsmLiftModGet": "The button adds it to Mods= and WorkshopItems= ({0}): the server downloads the mod from the Steam Workshop, and players get it when they join.",
     "bsmLiftModAdd": "Add Bunker Lift to Mods=",
     "bsmLiftModOff": "Bunker lifts are a separate mod, Bunker Lift (Steam Workshop, id {0}). Without it players take the stairs.",
     "bsmLiftModOn": "Bunker lifts are on: the Bunker Lift mod is in the server's Mods=.",

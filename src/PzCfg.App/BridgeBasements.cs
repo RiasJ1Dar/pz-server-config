@@ -61,6 +61,7 @@ public sealed partial class Bridge
             ["id"] = BasementLifts.ModId,
             ["installed"] = ServerMods.Find(_ws.AllMods(), BasementLifts.ModId) is not null,
             ["inMods"] = mods.Contains(BasementLifts.ModId),
+            ["workshopId"] = BasementLifts.WorkshopId,
         };
         return res;
     }
@@ -124,6 +125,27 @@ public sealed partial class Bridge
             ["backup"] = w.BackupDir,
             ["warnings"] = new JsonArray(w.Warnings.Select(m => (JsonNode)Msg(m)).ToArray()),
             ["project"] = ProjectNode(proj, mods, ModsDir),
+        };
+    }
+
+    /// <summary>Turns the Bunker Lift mod on: Mods= gets its id and WorkshopItems= its Workshop item, so the server
+    /// downloads it from the Steam Workshop even when it is not installed on this PC.</summary>
+    private JsonObject BasementAddLiftMod(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        var current = ServerMods.ParseList(cfg.Ini.Get("Mods"));
+        var items = ServerMods.ParseList(cfg.Ini.Get("WorkshopItems"), false);
+        if (current.Contains(BasementLifts.ModId) && items.Contains(BasementLifts.WorkshopId)) return new JsonObject { ["ok"] = true, ["backup"] = null };
+        var all = _ws.AllMods(refresh: true);
+        var plan = ServerMods.Plan(all, [.. current.Where(m => m != BasementLifts.ModId), BasementLifts.ModId], cfg.Ini.Get("Map"),
+            string.Join(';', items.Append(BasementLifts.WorkshopId).Distinct()), _ws.GameVersion, _ws.ProfileDir);
+        var r = ServerMods.Apply(cfg, _ws.Schema, plan, all, _ws.GameDir, true);
+        return new JsonObject
+        {
+            ["ok"] = r.Ok,
+            ["error"] = r.Error is null ? null : Texts.Error(new ValueError(r.Error)),
+            ["notes"] = new JsonArray(plan.Notes.Where(n => n.Level == "error").Select(n => (JsonNode)Texts.Error(new ValueError(n.Code, n.Args))).ToArray()),
+            ["backup"] = r.BackupDir,
         };
     }
 

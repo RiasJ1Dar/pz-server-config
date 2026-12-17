@@ -23,6 +23,9 @@ public static class BasementLifts
     /// <summary>The id of the Bunker Lift mod that reads the stops.</summary>
     public const string ModId = "BunkerLift";
 
+    /// <summary>The Bunker Lift mod on the Steam Workshop: a server with it in WorkshopItems= downloads it.</summary>
+    public const string WorkshopId = "3857720053";
+
     /// <summary>The lift of a placement, or null when the basement has only one floor with rooms (or is too shallow).</summary>
     public static BasementLift? For(BasementCatalog cat, BasementPlacement q)
     {

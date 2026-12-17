@@ -302,14 +302,13 @@
   function liftModNote(m) {
     if (!m) return null;
     if (m.inMods) return el('p', { class: 'hint ok-text', text: t('bsmLiftModOn') });
-    const box = el('div', { class: 'banner' }, el('div', { text: t('bsmLiftModOff', m.id) }));
-    if (m.installed) box.append(el('button', { class: 'btn sm', type: 'button', style: 'margin-top:6px', onclick: addLiftMod }, icon('puzzle'), t('bsmLiftModAdd')));
-    else box.append(el('div', { class: 'hint', style: 'margin-top:6px', text: t('bsmLiftModGet') }));
-    return box;
+    return el('div', { class: 'banner' }, el('div', { text: t('bsmLiftModOff', m.id) }),
+      el('div', { class: 'hint', style: 'margin-top:6px', text: t('bsmLiftModGet', m.workshopId) }),
+      el('button', { class: 'btn sm', type: 'button', style: 'margin-top:6px', onclick: addLiftMod }, icon('puzzle'), t('bsmLiftModAdd')));
   }
 
   async function addLiftMod() {
-    const r = await guard(() => call('bsmAddToMods', { server: S.server, modId: B.state.liftMod.id }));
+    const r = await guard(() => call('bsmAddLiftMod', { server: S.server }));
     if (!r) return;
     if (!r.ok) { toast(r.error || r.notes.join('; '), true); return; }
     if (r.backup) toast(t('bsmAddedToMods', r.backup));
