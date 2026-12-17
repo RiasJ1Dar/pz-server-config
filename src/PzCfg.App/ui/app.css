@@ -119,6 +119,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .world-backup { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .world-backup .wb-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .world-space { margin-top: 16px; display: grid; gap: 6px; }
+.connect-addr { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); font-size: 1.1em; }
+.connect-ports td, .connect-ports th { text-align: left; }
+.connect-tips { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
+.connect-cmd { display: block; margin-top: 4px; white-space: pre-wrap; word-break: break-all; user-select: all; color: var(--muted); }
 .world-backup .hint { margin: 0; }
 .srv-sec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; display: grid; gap: 8px; }
 .srv-sec h4 { margin: 0; }

@@ -66,6 +66,9 @@ public sealed partial class Bridge
                 "downloadSteamCmd" => await DownloadSteamCmdAsync(),
                 "rcon" => await RconStateAsync(p),
                 "rconAction" => await RconActionAsync(p),
+                "connectCheck" => await ConnectCheckAsync(p),
+                "connectFirewall" => await ConnectFirewallAsync(p),
+                "connectRouter" => await ConnectRouterAsync(p),
                 _ => await Task.Run(() => { lock (_gate) return Dispatch(method, p); }),
             };
             return new JsonObject { ["id"] = id, ["result"] = result }.ToJsonString(Catalog.Json);

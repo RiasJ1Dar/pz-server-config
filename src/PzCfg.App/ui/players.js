@@ -243,11 +243,73 @@ window.PlayersView = (() => {
       banForm([['ip', 'plIp'], ['username', 'plUser'], ['reason', 'plReason']], 'banIp'));
   }
 
+  // "How friends connect": this PC's firewall, the router's port forwarding and the internet address (all checked locally).
+  async function showConnect() {
+    const dlg = A.$('dlg'), body = A.$('dlgBody');
+    const server = A.S.server;
+    const badge = (cls, text) => el('span', { class: 'badge ' + cls, text });
+    const paint = r => {
+      const kids = [el('h3', { text: t('connectTitle', server) }), el('p', { class: 'hint', text: t('connectIntro') })];
+      if (!r) { kids.push(el('p', { text: t('connectChecking') })); body.replaceChildren(...kids); return; }
+      const port = r.ports[0]?.port;
+      const copy = text => el('button', { class: 'btn sm', type: 'button', text: t('copy'), onclick: async () => { await call('copy', { text }); toast(t('copied')); } });
+      // the address
+      if (r.address) kids.push(el('div', { class: 'connect-addr' }, el('span', { text: t('connectAddress') }), el('b', { class: 'mono', text: r.address }), copy(r.address)));
+      else if (r.externalKind === 'cgnat') kids.push(el('div', { class: 'banner err', text: t('connectCgnat', r.externalIp) }));
+      else if (r.externalKind === 'private') kids.push(el('div', { class: 'banner warn', text: t('connectDoubleNat', r.externalIp) }));
+      else kids.push(el('div', { class: 'banner info', text: t('connectNoExternal') }));
+      if (r.lanIps.length) kids.push(el('p', {}, el('span', { text: t('connectLan') + ' ' }), el('b', { class: 'mono', text: r.lanIps.map(ip => ip + ':' + port).join(', ') })));
+      // the ports
+      const fw = { allowed: ['ok', 'connectFwAllowed'], missing: ['warn', 'connectFwMissing'], blocked: ['err', 'connectFwBlocked'], off: ['sec', 'connectFwOff'], unknown: ['sec', 'connectUnknown'] };
+      const rt = { ok: ['ok', 'connectRtOk'], missing: ['warn', 'connectRtMissing'], other: ['err', 'connectRtOther'], unknown: ['sec', r.routerFound ? 'connectUnknown' : 'connectRtNone'] };
+      kids.push(el('table', { class: 'list connect-ports' },
+        el('thead', {}, el('tr', {}, ...['connectPort', 'connectListen', 'connectFirewall', 'connectRouter'].map(k => el('th', { text: t(k) })))),
+        el('tbody', {}, ...r.ports.map(x => el('tr', {},
+          el('td', {}, el('b', { class: 'mono', text: 'UDP ' + x.port }), el('small', { class: 'hint', text: ' ' + x.key + (x.key === 'UDPPort' ? ' · ' + t('connectSteamOnly') : '') })),
+          el('td', {}, x.listening ? badge('ok', t('connectListening')) : badge('sec', t('connectNotListening'))),
+          el('td', { title: x.firewallRule ?? '' }, badge(fw[x.firewall][0], t(fw[x.firewall][1]))),
+          el('td', { title: x.routerTo ?? '' }, badge(rt[x.router][0], t(rt[x.router][1], x.routerTo ?? ''))))))));
+      // what to do
+      const tips = [];
+      if (!r.running) tips.push(t('connectTipStart'));
+      if (r.firewallKnown && !r.firewallOn) tips.push(t('connectTipOtherFw'));
+      if (r.ports.some(x => x.firewall === 'blocked')) tips.push(t('connectTipBlocked'));
+      if (r.routerFound && r.running && r.upnpOption && r.ports.some(x => x.router === 'missing')) tips.push(t('connectTipUpnpFailed'));
+      if (!r.routerFound) tips.push(t('connectTipNoUpnp', r.ports.map(x => x.port).join(', ')));
+      if (!r.dedicatedSteam) tips.push(t('connectTipNoSteam'));
+      if (tips.length) kids.push(el('ul', { class: 'connect-tips' }, ...tips.map(x => el('li', { text: x }))));
+      const busy = async (method, btn) => {
+        btn.disabled = true;
+        const res = await guard(() => call(method, { server }));
+        btn.disabled = false;
+        if (res) { paint(res); toast(t('connectDone')); }
+      };
+      const fwBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectFwAdd'), title: r.command });
+      fwBtn.onclick = () => { if (window.confirm(t('connectFwConfirm', r.command))) busy('connectFirewall', fwBtn); };
+      const rtBtn = el('button', { class: 'btn sm', type: 'button', text: t('connectRtAdd') });
+      rtBtn.onclick = () => { if (window.confirm(t('connectRtConfirm', r.routerName ?? '', r.lanIps[0] ?? ''))) busy('connectRouter', rtBtn); };
+      const again = el('button', { class: 'btn sm ghost', type: 'button' }, icon('refresh'), el('span', { text: t('connectAgain') }));
+      again.onclick = () => run();
+      kids.push(el('div', { class: 'row' },
+        r.ports.some(x => x.firewall === 'missing') ? fwBtn : null,
+        r.routerFound && r.lanIps.length && r.ports.some(x => x.router === 'missing') ? rtBtn : null,
+        again));
+      if (r.ports.some(x => x.firewall === 'missing')) kids.push(el('p', { class: 'hint' }, el('span', { text: t('connectFwManual') + ' ' }), el('code', { class: 'mono connect-cmd', text: r.command })));
+      body.replaceChildren(...kids.filter(Boolean));
+    };
+    const run = async () => { paint(null); const r = await guard(() => call('connectCheck', { server })); if (r) { paint(r); P.connect = r; } };
+    dlg.classList.add('wide');
+    dlg.addEventListener('close', () => dlg.classList.remove('wide'), { once: true });
+    dlg.showModal();
+    await run();
+  }
+
   function render() {
     const main = A.$('playersMain');
     if (!main) return;
     main.replaceChildren();
     main.append(el('h2', { text: t('plTitle') }), el('p', { class: 'hint', text: t('plIntro') }));
+    if (A.S.server) main.append(el('div', { class: 'row' }, el('button', { class: 'btn sm', type: 'button', id: 'connectBtn', onclick: () => showConnect() }, el('span', { text: t('connectOpen') }))));
     const s = P.state;
     if (!s) return;
     if (!s.exists) {
@@ -263,6 +325,7 @@ window.PlayersView = (() => {
 
   return {
     show: () => guard(() => ensure(true)),
+    connect: () => showConnect(),
     serverChanged: () => { P.state = null; P.query = ''; if (A.S.view === 'players') guard(() => ensure(true)); },
     texts: () => render(),
     _state: P,
