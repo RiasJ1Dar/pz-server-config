@@ -107,6 +107,8 @@ public sealed partial class Bridge
         "worldEnable" => WorldEnable(p),
         "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
+        "worldCopy" => WorldCopy(p["server"]!.GetValue<string>()),
+        "worldRestore" => WorldRestore(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
         "worldEditorPick" => WorldEditorPick(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };

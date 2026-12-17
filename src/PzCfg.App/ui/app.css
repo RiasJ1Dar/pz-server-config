@@ -112,6 +112,10 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .title { font-size: 15px; font-weight: 600; margin: 0; white-space: nowrap; letter-spacing: .005em; }
 .field { display: flex; align-items: center; gap: var(--s2); }
 .target-seg { flex-shrink: 0; }
+.world-backups { display: grid; gap: 6px; }
+.world-backup { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.world-backup .wb-main { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.world-backup .hint { margin: 0; }
 .srv-sec { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 12px; display: grid; gap: 8px; }
 .srv-sec h4 { margin: 0; }
 .srv-sec input[type=text] { flex: 1; min-width: 220px; }

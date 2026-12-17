@@ -244,14 +244,5 @@ public static class ServerWorld
     }
 
     /// <summary>Moves the world to &lt;profile&gt;\pzcfg-backups\_worlds\&lt;server&gt;-&lt;time&gt;; the next start makes a new one. Players' accounts (db) stay.</summary>
-    public static string MoveToBackup(ServerConfig cfg)
-    {
-        if (ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0) throw new InvalidOperationException("world.running");
-        var src = SaveDir(cfg);
-        if (!Directory.Exists(src)) throw new DirectoryNotFoundException(src);
-        var dst = Path.Combine(cfg.ProfileDir, "pzcfg-backups", "_worlds", cfg.Name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
-        Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-        Directory.Move(src, dst);
-        return dst;
-    }
+    public static string MoveToBackup(ServerConfig cfg) => WorldBackups.Reset(cfg.ProfileDir, cfg.Name);
 }

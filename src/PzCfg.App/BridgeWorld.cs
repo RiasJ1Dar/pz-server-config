@@ -17,7 +17,27 @@ public sealed partial class Bridge
     private string? EditorDir() => WorldEditorApp.Find(_settings.WorldEditorDir, Path.GetDirectoryName(Program.ExePath));
 
     private string WorldError(InvalidOperationException ex) =>
-        ex.Message.StartsWith("world.", StringComparison.Ordinal) ? Texts.Error(new ValueError(ex.Message)) : ex.Message;
+        ex.Message.StartsWith("world.", StringComparison.Ordinal) || ex.Message.StartsWith("backup.", StringComparison.Ordinal)
+            ? Texts.Error(new ValueError(ex.Message)) : ex.Message;
+
+    private static JsonArray BackupsNode(IEnumerable<WorldBackup> list) => new(list.Select(b => (JsonNode)new JsonObject
+    {
+        ["id"] = b.Id, ["source"] = b.Source, ["time"] = b.Time.ToString("yyyy-MM-dd HH:mm:ss"), ["size"] = b.Size, ["files"] = b.Files, ["path"] = b.Path,
+    }).ToArray());
+
+    private JsonObject WorldCopy(string server)
+    {
+        var cfg = _ws.Open(server);
+        try { var b = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); return new JsonObject { ["dir"] = b.Path, ["time"] = b.Time.ToString("yyyy-MM-dd HH:mm:ss") }; }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+    }
+
+    private JsonObject WorldRestore(string server, string id)
+    {
+        var cfg = _ws.Open(server);
+        try { return new JsonObject { ["aside"] = WorldBackups.Restore(cfg.ProfileDir, cfg.Name, id) }; }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+    }
 
     private JsonObject WorldState(string server)
     {
@@ -66,6 +86,7 @@ public sealed partial class Bridge
             ["mods"] = list,
             ["world"] = ServerWorld.Exists(cfg),
             ["worldDir"] = ServerWorld.SaveDir(cfg),
+            ["backups"] = BackupsNode(WorldBackups.List(cfg.ProfileDir, cfg.Name)),
             ["liftMod"] = new JsonObject
             {
                 ["id"] = BunkerLift.ModId,

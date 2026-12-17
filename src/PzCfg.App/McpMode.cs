@@ -194,6 +194,50 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate) return Manage(() => new { ok = true, movedTo = ServerManage.Delete(ctx.Workspace.ProfileDir, name, world), servers = ctx.Workspace.Servers() });
     }
 
+    private string WorldOp(Func<object> f)
+    {
+        try { return Json(f()); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("world.", StringComparison.Ordinal) || ex.Message.StartsWith("backup.", StringComparison.Ordinal))
+        {
+            throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+        }
+    }
+
+    [McpServerTool(Name = "list_world_backups", ReadOnly = true, Idempotent = true)]
+    [Description("Saved copies of a server's world (Saves\\Multiplayer\\<name>), newest first: this app's copies (source copy / reset / restore, in <profile>\\pzcfg-backups\\_worlds) " +
+                 "and the game's own zip backups that hold this world (source startup / period / version, in <profile>\\backups). Pass an id to restore_world.")]
+    public string ListWorldBackups([Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            return Json(new { server = cfg.Name, world = ServerWorld.SaveDir(cfg), exists = ServerWorld.Exists(cfg),
+                backups = WorldBackups.List(cfg.ProfileDir, cfg.Name).Select(b => new { b.Id, b.Source, time = b.Time.ToString("yyyy-MM-dd HH:mm:ss"), b.Size, b.Files, b.Path }) });
+        }
+    }
+
+    [McpServerTool(Name = "backup_world", Destructive = false)]
+    [Description("Copies a stopped server's world as it is now into <profile>\\pzcfg-backups\\_worlds.")]
+    public string BackupWorld([Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate) return WorldOp(() => { var cfg = Open(server); var b = WorldBackups.Copy(cfg.ProfileDir, cfg.Name); return new { ok = true, b.Id, b.Path, b.Files, b.Size }; });
+    }
+
+    [McpServerTool(Name = "restore_world", Destructive = true)]
+    [Description("Puts a saved copy (an id from list_world_backups) in place of a stopped server's world. Only the world comes back, not the players' accounts or settings. " +
+                 "The world in place is put aside first (source restore), so nothing is lost.")]
+    public string RestoreWorld([Description("Backup id from list_world_backups")] string id, [Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate) return WorldOp(() => { var cfg = Open(server); return new { ok = true, restored = id, putAside = WorldBackups.Restore(cfg.ProfileDir, cfg.Name, id) }; });
+    }
+
+    [McpServerTool(Name = "reset_world", Destructive = true)]
+    [Description("New world for a stopped server: the world moves aside into <profile>\\pzcfg-backups\\_worlds (it can be restored) and the next start makes a new one. Players' accounts stay.")]
+    public string ResetWorld([Description("Server name; default: the first server")] string? server = null)
+    {
+        lock (ctx.Gate) return WorldOp(() => { var cfg = Open(server); return new { ok = true, putAside = WorldBackups.Reset(cfg.ProfileDir, cfg.Name) }; });
+    }
+
     [McpServerTool(Name = "get_options", ReadOnly = true, Idempotent = true)]
     [Description("Lists options with their current values. Filter by a text query (name, key or description), by section, or to changed/invalid ones.")]
     public string GetOptions(

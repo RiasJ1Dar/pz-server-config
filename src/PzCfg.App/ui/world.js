@@ -127,6 +127,34 @@ window.WorldView = (() => {
     await load(true);
   }
 
+  async function copyWorld() {
+    const r = await busy(() => call('worldCopy', { server: A.S.server }));
+    if (!r) return;
+    toast(t('worldCopied', r.dir));
+    await load(true);
+  }
+
+  async function restore(b) {
+    if (!window.confirm(t('worldRestoreConfirm', b.time, A.S.server))) return;
+    const r = await busy(() => call('worldRestore', { server: A.S.server, id: b.id }));
+    if (!r) return;
+    toast(r.aside ? t('worldRestoredAside', b.time, r.aside) : t('worldRestored', b.time));
+    await load(true);
+  }
+
+  const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+  function backupsPanel(s) {
+    const rows = (s.backups ?? []).map(b => el('div', { class: 'world-backup', title: b.path },
+      el('div', { class: 'wb-main' },
+        el('strong', { text: b.time }),
+        el('span', { class: 'hint', text: t('worldSrc_' + b.source) + ' · ' + t('worldFiles', b.files, size(b.size)) })),
+      el('button', { class: 'btn sm', type: 'button', disabled: W.busy, onclick: () => restore(b) }, icon('undo'), el('span', { text: t('worldRestore') }))));
+    return panel(t('worldBackups'),
+      el('p', { class: 'hint', text: t('worldBackupsIntro') }),
+      rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }));
+  }
+
   function render() {
     const main = document.getElementById('worldMain');
     if (!main) return;
@@ -151,8 +179,11 @@ window.WorldView = (() => {
       el('p', { class: 'hint', text: t('worldSaveIntro') }),
       s.world ? el('div', {},
         el('p', { class: 'hint mono world-path', text: s.worldDir }),
-        el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') })))
+        el('div', { class: 'row' },
+          el('button', { class: 'btn sm', type: 'button', disabled: W.busy, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
+          el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') }))))
         : el('p', { class: 'hint', text: t('worldNone') })));
+    main.append(backupsPanel(s));
   }
 
   return {
