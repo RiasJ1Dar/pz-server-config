@@ -6,7 +6,8 @@
 window.WorldView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast } = A;
-  const W = { state: null, server: null, busy: false };
+  const W = { state: null, server: null, busy: false, ed: null, edLang: null };
+  const embedded = () => !!W.state?.editor?.embedded;
 
   async function load(force = false) {
     if (!A.S.server) { W.state = null; render(); return; }
@@ -36,8 +37,37 @@ window.WorldView = (() => {
     await load(true);
   }
 
+  // ---- the embedded editor (an iframe at /worlded/, served through the app; see worlded-host.js) ----
+  const theme = () => document.documentElement.dataset.theme
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+  function frame() {
+    const box = document.getElementById('worldEditorBox');
+    if (W.ed && W.edLang === A.S.lang) return W.ed;
+    if (W.ed) W.ed.destroy();
+    W.edLang = A.S.lang;
+    W.ed = worldedFrame(box, { lang: A.S.lang, theme: theme(), title: t('worldEditor'), onInstall: installFrom });
+    return W.ed;
+  }
+
+  // «Put on the server» in the editor: it has built the mod; it goes onto the server chosen here.
+  async function installFrom(d) {
+    if (!A.S.server) throw new Error(t('noServers'));
+    const r = await call('worldInstallFrom', { server: A.S.server, modId: d.mod_id, dir: d.dir });
+    if (!r.ok) throw new Error(r.error || (r.notes ?? []).join('; '));
+    await A.reloadServer();
+    if (window.ModsView) window.ModsView.reload();
+    const st = await guard(() => call('worldState', { server: A.S.server }));
+    if (st) { W.state = st; W.server = A.S.server; }
+    return { message: t('worldInstalledOn', r.name || d.mod_id, A.S.server) + (r.modBackup ? ' ' + t('worldModBackup', r.modBackup) : '') };
+  }
+
   // The editor's button: start it, or, when it is not here, say where to get it.
   async function openEditor(modId) {
+    if (embedded()) {
+      if (modId) frame().goto({ mod: modId });
+      return;
+    }
     const ed = W.state?.editor;
     if (!ed?.dir || !ed.canStart) { notFound(); return; }
     const r = await busy(() => call('worldEditorOpen', { modId: modId ?? null }));
@@ -66,6 +96,10 @@ window.WorldView = (() => {
 
   function editorPanel(s) {
     const ed = s.editor;
+    if (ed.embedded) return panel(t('worldEditor'),
+      el('p', { class: 'hint', text: t('worldEditorEmbeddedIntro', ed.modsDir ?? '—') }),
+      el('div', { class: 'row wrap' },
+        el('button', { class: 'btn primary', type: 'button', onclick: () => openEditor(null) }, icon('map'), el('span', { text: t('worldEditorShow') }))));
     const ok = ed.dir && ed.canStart;
     return panel(t('worldEditor'),
       el('p', { class: 'hint', text: t('worldEditorIntro') }),
@@ -134,33 +168,49 @@ window.WorldView = (() => {
     await load(true);
   }
 
-  async function restore(b) {
-    if (!window.confirm(t('worldRestoreConfirm', b.time, A.S.server))) return;
-    const r = await busy(() => call('worldRestore', { server: A.S.server, id: b.id }));
-    if (!r) return;
-    toast(r.aside ? t('worldRestoredAside', b.time, r.aside) : t('worldRestored', b.time));
-    await load(true);
-  }
-
   const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
-  function backupsPanel(s) {
-    const rows = (s.backups ?? []).map(b => el('div', { class: 'world-backup', title: b.path },
-      el('div', { class: 'wb-main' },
-        el('strong', { text: b.time }),
-        el('span', { class: 'hint', text: t('worldSrc_' + b.source) + ' · ' + t('worldFiles', b.files, size(b.size)) })),
-      el('button', { class: 'btn sm', type: 'button', disabled: W.busy, onclick: () => restore(b) }, icon('undo'), el('span', { text: t('worldRestore') }))));
-    return panel(t('worldBackups'),
-      el('p', { class: 'hint', text: t('worldBackupsIntro') }),
-      rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }));
+  // The server under the embedded editor: its world mods, the Bunker Lift and the world itself, in one line.
+  function strip(s) {
+    const box = el('div', { class: 'world-strip' }, el('b', { text: t('worldStripServer', A.S.server) }));
+    const onServer = s.mods.filter(m => m.installed);
+    if (!onServer.length) box.append(el('span', { class: 'hint', text: t('worldStripNone') }));
+    for (const m of onServer) {
+      const chip = el('span', { class: 'ws-mod', title: m.id });
+      chip.append(el('span', { text: m.name }));
+      if (m.inMods && m.upToDate) chip.append(el('span', { class: 'ok-text', text: ' ✓' }));
+      else if (m.inEditor && m.built && !m.upToDate) chip.append(' ', el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldNewer'), onclick: () => install(m) }, el('span', { text: t('worldUpdate') })));
+      else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
+      if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
+      box.append(chip);
+    }
+    if (s.mods.some(m => m.lift && m.inMods) && !s.liftMod.inMods)
+      box.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldLiftMissing'), onclick: addLift }, icon('puzzle'), el('span', { text: t('worldLiftAdd') })));
+    box.append(el('span', { class: 'grow' }));
+    if (s.world) box.append(
+      el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: s.worldDir, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
+      el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, title: t('worldSaveIntro'), onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') })));
+    else box.append(el('span', { class: 'hint', text: t('worldNone') }));
+    return box;
   }
 
   function render() {
     const main = document.getElementById('worldMain');
     if (!main) return;
+    const box = document.getElementById('worldEditorBox');
+    const bar = document.getElementById('worldStrip');
+    const s = W.state;
+    const inEditor = embedded() && !!A.S.server;
+    box.hidden = !inEditor;
+    bar.hidden = !inEditor;
+    main.hidden = inEditor;
+    if (inEditor) {
+      frame();
+      bar.replaceChildren(strip(s));
+      return;
+    }
     main.replaceChildren();
     main.append(el('h2', {}, t('viewWorld'), el('span', { class: 'sub', text: A.S.server ?? '' })));
-    const s = W.state;
     if (!A.S.server) { main.append(el('div', { class: 'empty', text: t('noServers') })); return; }
     if (!s) return;
     main.append(editorPanel(s));
@@ -183,10 +233,36 @@ window.WorldView = (() => {
           el('button', { class: 'btn sm', type: 'button', disabled: W.busy, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
           el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') }))))
         : el('p', { class: 'hint', text: t('worldNone') })));
-    main.append(backupsPanel(s));
+  }
+
+  // The world copies, shown in the "Backups" dialog (restoring replaces the world, so it sits with the other restores).
+  async function backupsSection(server, done) {
+    const st = await guard(() => call('worldState', { server }));
+    if (!st) return null;
+    const rows = (st.backups ?? []).map(b => el('div', { class: 'world-backup', title: b.path },
+      el('div', { class: 'wb-main' },
+        el('strong', { text: b.time }),
+        el('span', { class: 'hint', text: t('worldSrc_' + b.source) + ' · ' + t('worldFiles', b.files, size(b.size)) })),
+      el('button', { class: 'btn sm', type: 'button', onclick: async () => {
+        if (!window.confirm(t('worldRestoreConfirm', b.time, server))) return;
+        const r = await guard(() => call('worldRestore', { server, id: b.id }));
+        if (!r) return;
+        toast(r.aside ? t('worldRestoredAside', b.time, r.aside) : t('worldRestored', b.time));
+        W.state = null;
+        if (done) done();
+      } }, icon('undo'), el('span', { text: t('worldRestore') }))));
+    return el('div', { class: 'world-backups-section' },
+      el('h3', { text: t('worldBackups') }),
+      el('p', { class: 'hint', text: t('worldBackupsIntro') }),
+      st.world ? el('div', { class: 'row' }, el('button', { class: 'btn sm', type: 'button', onclick: async () => {
+        const r = await guard(() => call('worldCopy', { server }));
+        if (r) { toast(t('worldCopied', r.dir)); W.state = null; if (done) done(true); }
+      } }, icon('save'), el('span', { text: t('worldCopy') }))) : null,
+      rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }));
   }
 
   return {
+    backupsSection,
     show: () => guard(() => load(true)),
     serverChanged: () => { W.state = null; if (A.S.view === 'world') guard(() => load(true)); },
     texts: () => render(),

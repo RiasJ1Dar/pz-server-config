@@ -555,6 +555,11 @@ async function showBackups() {
           },
         }))))));
   }
+  // the world copies of this server (World page), restored here with the other backups
+  if (S.target === 'server' && window.WorldView) {
+    const sec = await window.WorldView.backupsSection(S.server, () => { $('dlg').close(); showBackups(); });
+    if (sec) body.append(sec);
+  }
   $('dlg').showModal();
 }
 

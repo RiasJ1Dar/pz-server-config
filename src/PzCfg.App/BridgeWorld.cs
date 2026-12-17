@@ -14,6 +14,12 @@ public sealed partial class Bridge
 {
     private string ProfileModsDir => Path.Combine(_ws.ProfileDir, "mods");
 
+    /// <summary>Where the editor builds its mods: the embedded one's (as it said when it started, else its work folder), or a separate one's.</summary>
+    private string? EditorModsDir() =>
+        EditorHost is not null
+            ? EditorHost.Ready?.ModsDir is { Length: > 0 } m ? m : Path.Combine(_editorWork ?? EmbeddedEditor.WorkDir(_settings), "mods")
+            : EditorDir() is { } editor ? WorldEditorApp.ModsDir(editor) : null;
+
     private string? EditorDir() => WorldEditorApp.Find(_settings.WorldEditorDir, Path.GetDirectoryName(Program.ExePath));
 
     private string WorldError(InvalidOperationException ex) =>
@@ -43,7 +49,8 @@ public sealed partial class Bridge
     {
         var cfg = _ws.Open(server);
         var editor = EditorDir();
-        var srcDir = editor is null ? null : WorldEditorApp.ModsDir(editor);
+        var embedded = EditorHost is not null;
+        var srcDir = EditorModsDir();
         var mods = ServerMods.ParseList(cfg.Ini.Get("Mods"));
         var items = ServerMods.ParseList(cfg.Ini.Get("WorkshopItems"), false);
         var src = WorldMods.List(srcDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
@@ -81,6 +88,7 @@ public sealed partial class Bridge
                 ["modsDir"] = srcDir,
                 ["canStart"] = editor is not null && WorldEditorApp.Entry(editor) is not null,
                 ["repo"] = WorldEditorApp.Repo,
+                ["embedded"] = embedded,
             },
             ["profileMods"] = ProfileModsDir,
             ["mods"] = list,
@@ -121,8 +129,10 @@ public sealed partial class Bridge
     {
         var cfg = _ws.Open(p["server"]!.GetValue<string>());
         var id = p["modId"]!.GetValue<string>();
-        var editor = EditorDir() ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.noEditor")));
-        var src = Path.Combine(WorldEditorApp.ModsDir(editor), id);
+        var mods = EditorModsDir() ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.noEditor")));
+        if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id is "." or "..")
+            throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
+        var src = Path.Combine(mods, id);
         WorldModInstall w;
         try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
         catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
@@ -130,6 +140,26 @@ public sealed partial class Bridge
         var res = AddServerMods(cfg, [mod.Id], mod.Lift);
         res["dir"] = w.Dir;
         res["modBackup"] = w.Backup;
+        return res;
+    }
+
+    /// <summary>
+    /// «Put on the server» in the embedded editor: it has built the mod in its mods folder and names it;
+    /// the folder is taken only when it really is that mod in the editor's own mods folder.
+    /// </summary>
+    private JsonObject WorldInstallFrom(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        var src = EditorHost?.ModFolder(p["modId"]?.GetValue<string>(), p["dir"]?.GetValue<string>())
+                  ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
+        WorldModInstall w;
+        try { w = WorldMods.Install(src, ProfileModsDir, Path.Combine(_ws.ProfileDir, "pzcfg-backups", "_mods")); }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+        var mod = WorldMods.Read(w.Dir)!;
+        var res = AddServerMods(cfg, [mod.Id], mod.Lift);
+        res["dir"] = w.Dir;
+        res["modBackup"] = w.Backup;
+        res["name"] = mod.Name;
         return res;
     }
 

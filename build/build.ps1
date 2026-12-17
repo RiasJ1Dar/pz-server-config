@@ -25,6 +25,18 @@ $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
 $app = Join-Path $root 'src\PzCfg.App\PzCfg.App.csproj'
 
+# The world editor that goes inside the app: the release exe pinned in build\worlded.json, checked by its SHA-256.
+$pin = Get-Content (Join-Path $PSScriptRoot 'worlded.json') -Raw | ConvertFrom-Json
+$wed = Join-Path $root 'artifacts\worlded\PzWorldEditor.exe'
+if (-not (Test-Path $wed) -or (Get-FileHash $wed -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.sha256) {
+    New-Item -ItemType Directory (Split-Path $wed) -Force | Out-Null
+    Invoke-WebRequest $pin.url -OutFile $wed
+    if ((Get-FileHash $wed -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.sha256) {
+        Remove-Item $wed
+        throw "PzWorldEditor.exe $($pin.version) does not match the SHA-256 in build\worlded.json"
+    }
+}
+
 if (-not $SkipTests) {
     dotnet test --project (Join-Path $root 'tests\PzCfg.Tests') -c Release
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }

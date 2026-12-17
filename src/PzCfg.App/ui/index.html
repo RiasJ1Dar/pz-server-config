@@ -125,7 +125,11 @@
     </section>
     <section class="view" id="view-players" hidden><main id="playersMain" class="main players-main" tabindex="-1"></main></section>
     <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
-    <section class="view" id="view-world" hidden><main id="worldMain" class="main world-main" tabindex="-1"></main></section>
+    <section class="view world-view" id="view-world" hidden>
+      <div id="worldEditorBox" class="worlded-box" hidden></div>
+      <div id="worldStrip" class="world-strip-box" hidden></div>
+      <main id="worldMain" class="main world-main" tabindex="-1"></main>
+    </section>
     <section class="view" id="view-console" hidden><main id="consoleMain" class="main console-main" tabindex="-1"></main></section>
   </div>
 </div>
@@ -133,6 +137,7 @@
 <dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="btn" data-t="close"></button></form></dialog>
 <script src="app.js"></script>
 <script src="map.js"></script>
+<script src="worlded-host.js"></script>
 <script src="world.js"></script>
 <script src="servers.js"></script>
 <script src="presets.js"></script>

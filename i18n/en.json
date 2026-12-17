@@ -536,7 +536,12 @@
     "updateCheckNow": "Check for updates",
     "updateLatest": "You have the latest version ({0}).",
     "updateAuto": "Check for updates at start (once a day)",
-    "updateHow": "The app downloads the new version from GitHub, checks it against the release's checksum, puts it in place of this one and restarts."
+    "updateHow": "The app downloads the new version from GitHub, checks it against the release's checksum, puts it in place of this one and restarts.",
+    "worldEditorShow": "Show the editor",
+    "worldEditorEmbeddedIntro": "Basements and bunkers, moved, demolished and cleared houses are made in the world editor built into this page. Its \"Put on the server\" button builds the mod and puts it on the server chosen at the top. The editor builds its mods in {0}.",
+    "worldInstalledOn": "\"{0}\" is on server {1} and turned on.",
+    "worldStripServer": "Server {0}:",
+    "worldStripNone": "no world mods yet. The editor's \"Put on the server\" button puts a mod here."
   },
   "err": {
     "boolean": "Must be true or false",

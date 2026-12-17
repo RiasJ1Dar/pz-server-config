@@ -33,7 +33,13 @@ public sealed partial class Bridge
         _startServer = options.Server ?? _settings.Server;
         // A profile given on the command line (tests, copies) is not remembered.
         _persist = options.Profile is null;
+        (EditorHost, _editorWork) = EmbeddedEditor.Create(_settings);
     }
+
+    private readonly string? _editorWork;
+
+    /// <summary>The world editor embedded in the "World" page; null when there is none.</summary>
+    public WorldEditorHost? EditorHost { get; }
 
     private readonly string? _startServer;
     private readonly object _gate = new();
@@ -112,6 +118,7 @@ public sealed partial class Bridge
         "openLog" => OpenLog(),
         "worldState" => WorldState(p["server"]!.GetValue<string>()),
         "worldInstall" => WorldInstall(p),
+        "worldInstallFrom" => WorldInstallFrom(p),
         "worldEnable" => WorldEnable(p),
         "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),

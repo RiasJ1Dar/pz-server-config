@@ -20,4 +20,14 @@
   <ItemGroup>
     <EmbeddedResource Include="ui\*" LogicalName="ui/%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The world editor inside the app (the "World" page): its release exe, pinned in build\worlded.json
+       (version, download address, SHA-256). build\build.ps1 downloads it to artifacts\worlded; without it the app
+       builds without the editor and links to the separate one. -->
+  <PropertyGroup>
+    <WorldEditorExe Condition="'$(WorldEditorExe)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\worlded\PzWorldEditor.exe</WorldEditorExe>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(WorldEditorExe)')">
+    <EmbeddedResource Include="$(WorldEditorExe)" LogicalName="worlded/PzWorldEditor.exe" />
+    <EmbeddedResource Include="..\..\build\worlded.json" LogicalName="worlded/PzWorldEditor.json" />
+  </ItemGroup>
 </Project>
