@@ -156,6 +156,7 @@ public sealed class BasementTests : IDisposable
     [Theory]
     [InlineData("moved", false)]
     [InlineData("demolished", false)]
+    [InlineData("cleared", false)]
     [InlineData(null, true)]
     public void AModWithItsOwnMapIsLeftToTheWorldEditor(string? key, bool mapsDir)
     {

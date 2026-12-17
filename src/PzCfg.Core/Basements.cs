@@ -478,9 +478,9 @@ public sealed class BasementProject
         return o;
     }
 
-    /// <summary>The world editor moved or demolished houses in this project: the mod then has its own map, which this app
+    /// <summary>The world editor moved or demolished houses or cleared land in this project: the mod then has its own map, which this app
     /// cannot write yet (its basements must go under that map, see the world editor's MERGE.md 10.1).</summary>
-    public bool ChangesMap => other.Any(e => e.Key is "moved" or "demolished" && e.Value is JsonArray { Count: > 0 });
+    public bool ChangesMap => other.Any(e => e.Key is "moved" or "demolished" or "cleared" && e.Value is JsonArray { Count: > 0 });
 
     /// <summary>Takes the keys this app does not use from an older copy of the project, unless already set.</summary>
     public void KeepOtherKeys(BasementProject old)

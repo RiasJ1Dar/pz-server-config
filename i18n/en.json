@@ -423,7 +423,7 @@
     "bsmRecheck": "Check all",
     "bsmThumb": "The bottom floor",
     "bsmBadId": "Mod folder: Latin letters, digits, _ and - only.",
-    "bsmOwnMap": "The world editor moved or demolished houses in this mod, so it has its own map. The configurator cannot save such mods yet: the basements under those houses would disappear. Edit this mod in the world editor.",
+    "bsmOwnMap": "The world editor moved or demolished houses or cleared land in this mod, so it has its own map. The configurator cannot save such mods yet: the basements under those houses would disappear. Edit this mod in the world editor.",
     "bsmNoPlacementsErr": "The mod has no placements.",
     "bsmNotOurs": "The mod folder already exists and is not a basements mod: choose another folder name.",
     "bsmUnknown": "The game has no basement {0}.",
