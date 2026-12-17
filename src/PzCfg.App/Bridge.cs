@@ -51,6 +51,8 @@ public sealed partial class Bridge
             var result = method switch
             {
                 "launchUpdate" => await LaunchUpdateAsync(p),
+                "updateCheck" => await UpdateCheckAsync(p),
+                "updateApply" => await UpdateApplyAsync(),
                 "launchServerUpdate" => await LaunchServerUpdateAsync(p, null),
                 "launchServerInstall" => await LaunchServerInstallAsync(p),
                 "worldEditorOpen" => await WorldEditorOpenAsync(p),
@@ -71,6 +73,7 @@ public sealed partial class Bridge
     {
         "init" => Init(),
         "setLang" => SetLang(p["lang"]!.GetValue<string>()),
+        "updateAuto" => UpdateAuto(p),
         "setProfile" => SetProfile(p["dir"]!.GetValue<string>()),
         "pickProfile" => PickProfile(),
         "openFolder" => OpenFolder(p["server"]?.GetValue<string>()),
@@ -899,6 +902,9 @@ public sealed class Settings
     public Dictionary<string, RestartPlan>? Restarts { get; set; }
     /// <summary>The world editor's folder (worldeditor.py); null = found next to this app's "apps" folder.</summary>
     public string? WorldEditorDir { get; set; }
+    /// <summary>Look for a new version of this app at start (once a day); null = yes.</summary>
+    public bool? UpdateCheck { get; set; }
+    public DateTime? UpdateCheckedAt { get; set; }
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "settings.json");

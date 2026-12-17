@@ -158,6 +158,9 @@ input[type=number] { -moz-appearance: textfield; }
 .link:hover { text-decoration: underline; }
 
 /* ---------- banners & toast ---------- */
+#updateBar { margin: var(--s3) var(--s4) 0; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+#updateBar .grow { flex: 1; min-width: 200px; }
+.update-row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 #banners { padding: 0 var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
 #banners:not(:empty) { padding-top: var(--s3); }
 .banner { padding: 8px 12px; border-radius: var(--r); background: var(--warn-bg); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }

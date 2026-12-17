@@ -110,7 +110,50 @@ async function start() {
   applyTexts();
   if (r.server && r.server.startsWith('save:')) S.target = 'save';
   setProfile(r.profile, r.servers, r.server, r.saves);
+  checkUpdate(false);
 }
+
+// ---------- the app's own update ----------
+// force: the user asked (MCP dialog); otherwise the host asks GitHub at most once a day.
+async function checkUpdate(force) {
+  let u;
+  try { u = await call('updateCheck', { force }); } catch (e) { if (force) toast(e.message, true); return null; }
+  S.update = u;
+  if (u.checked && u.error && force) toast(u.error, true);
+  else if (u.checked && !u.newer && force) toast(t('updateLatest', u.current));
+  renderUpdate();
+  return u;
+}
+function renderUpdate() {
+  const bar = $('updateBar');
+  const u = S.update;
+  if (!u || !u.newer || localStorage.getItem('updateLater') === u.latest) { bar.hidden = true; bar.replaceChildren(); return; }
+  const page = () => window.open(u.url, '_blank');
+  bar.className = 'banner info';
+  bar.replaceChildren(
+    el('span', { class: 'grow', text: t('updateBar', u.latest, u.current) + (u.canApply ? ' ' + t('updateHow') : '') }),
+    u.canApply
+      ? el('button', { class: 'btn primary sm', type: 'button', text: t('updateApply'), onclick: applyUpdate })
+      : el('button', { class: 'btn primary sm', type: 'button', text: t('updatePage'), onclick: page }),
+    u.canApply ? el('button', { class: 'btn ghost sm', type: 'button', text: t('updateNotes'), onclick: page }) : '',
+    el('button', { class: 'btn ghost sm', type: 'button', text: t('updateLater'), onclick: () => { localStorage.setItem('updateLater', u.latest); renderUpdate(); } }),
+  );
+  bar.hidden = false;
+}
+async function applyUpdate() {
+  const dirty = S.pending.size + (S.spawnDirty ? 1 : 0) + (S.modsDirty ? 1 : 0);
+  if (dirty && !confirm(t('updateConfirmDirty'))) return;
+  $('updateBar').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  toast(t('updateDownloading', 0));
+  try {
+    const r = await call('updateApply');
+    toast(t('updateRestarting', r.version));
+  } catch (e) {
+    toast(e.message, true);
+    renderUpdate();
+  }
+}
+window.addEventListener('host:updateProgress', e => toast(t('updateDownloading', e.detail.percent)));
 
 // ---------- theme & views ----------
 const THEMES = ['system', 'dark', 'light'];
@@ -527,6 +570,12 @@ function showMcp() {
     el('p', {}, 'Claude Code:'), el('pre', { class: 'cmd', text: cli }), copyBtn(cli),
     el('p', {}, 'claude_desktop_config.json / .mcp.json:'), el('pre', { class: 'cmd', text: json }), copyBtn(json),
     el('p', { class: 'muted', text: 'PZ Server Config ' + S.init.version + ' · schema ' + S.init.schemaVersion }),
+    el('div', { class: 'update-row' },
+      el('button', { class: 'btn sm', type: 'button', text: t('updateCheckNow'), onclick: () => checkUpdate(true) }),
+      el('label', { class: 'check' },
+        el('input', { type: 'checkbox', checked: S.update ? S.update.auto !== false : true,
+          onchange: e => guard(async () => { const r = await call('updateAuto', { on: e.target.checked }); if (S.update) S.update.auto = r.auto; }) }),
+        ' ', el('span', { text: t('updateAuto') }))),
   );
   $('dlg').showModal();
 }

@@ -1,4 +1,5 @@
 using System.Windows;
+using PzCfg.Core;
 
 namespace PzCfg.App;
 
@@ -57,6 +58,7 @@ public static class Program
         if (options.Restarter) return Launcher.RunRestarter(options);
         if (options.UpdateMods || options.UpdateServer) return Launcher.RunCli(options);
 
+        if (Bridge.SingleFile) AppUpdate.CleanOld(ExePath);  // what an update left behind
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.DispatcherUnhandledException += (_, e) =>
         {

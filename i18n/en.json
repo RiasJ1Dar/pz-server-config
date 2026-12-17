@@ -524,7 +524,19 @@
     "isoLoading": "Drawing… the first time takes a few seconds.",
     "isoFailed": "Could not draw it: the program found no map files or game textures.",
     "isoHint": "Click the picture to see it full size. Spawn points are marked in their region's colour.",
-    "isoHere": "Here"
+    "isoHere": "Here",
+    "updateBar": "PZ Server Config {0} is out (you have {1}).",
+    "updateApply": "Update",
+    "updateNotes": "What's new",
+    "updatePage": "Release page",
+    "updateLater": "Later",
+    "updateDownloading": "Downloading the update… {0}%",
+    "updateRestarting": "Updated to {0}. The app is restarting. MCP clients already running get the new version when they restart.",
+    "updateConfirmDirty": "There are unsaved changes. The app will restart and they will be lost. Update anyway?",
+    "updateCheckNow": "Check for updates",
+    "updateLatest": "You have the latest version ({0}).",
+    "updateAuto": "Check for updates at start (once a day)",
+    "updateHow": "The app downloads the new version from GitHub, checks it against the release's checksum, puts it in place of this one and restarts."
   },
   "err": {
     "boolean": "Must be true or false",
@@ -611,7 +623,14 @@
     "rcon.unknownAction": "Unknown action: {0}",
     "rcon.cantKick": "{0} cannot be kicked: their role has the \"can't be kicked\" capability (admin has it). Change the role on the Players tab or with setaccesslevel.",
     "rcon.notOnline": "{0} is not on the server now.",
-    "rcon.kickHost": "{0} hosts this server (started it with Host in the game). Kicking them would cut them off their own game, so the program does not do it."
+    "rcon.kickHost": "{0} hosts this server (started it with Host in the game). Kicking them would cut them off their own game, so the program does not do it.",
+    "update.offline": "Could not check for updates ({0}). Maybe there is no internet.",
+    "update.none": "There is no new version.",
+    "update.noAsset": "The release has no {0}.",
+    "update.noSums": "The release has no checksums (SHA256SUMS.txt), so the update was not installed.",
+    "update.badHash": "The downloaded {0} does not match the release's checksum. The update was not installed.",
+    "update.noAccess": "No permission to write to the app's folder ({0}). Download the new version from the release page.",
+    "update.failed": "Could not update: {0}"
   },
   "sections": {
     "_mods": "Mods and map",
