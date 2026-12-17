@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using PzCfg.Core;
 
 namespace PzCfg.App;
 
@@ -13,6 +14,8 @@ public sealed class MainWindow : Window
     private const string Origin = "https://pzcfg.app/";
     private readonly WebView2 _web = new();
     private readonly Bridge _bridge;
+    private readonly WorldEditorHost? _editorHost = EmbeddedEditor.Create();
+    private WorldEditorProxy? _worlded;
 
     public MainWindow(CliOptions options)
     {
@@ -29,6 +32,7 @@ public sealed class MainWindow : Window
         Content = _web;
         _bridge = new Bridge(options, this);
         Loaded += async (_, _) => await InitAsync();
+        Closed += async (_, _) => { if (_editorHost is not null) await _editorHost.DisposeAsync(); };
         Closing += (_, e) =>
         {
             if (!_bridge.ForceClose && _bridge.DirtyCount > 0 &&
@@ -63,7 +67,12 @@ public sealed class MainWindow : Window
         core.WebResourceRequested += (_, e) =>
         {
             var path = new Uri(e.Request.Uri).AbsolutePath;
-            if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
+            if (WorldEditorProxy.Handles(path))
+            {
+                if (_editorHost is null) e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+                else (_worlded ??= new WorldEditorProxy(_editorHost)).Serve(core, e);
+            }
+            else if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
             else if (path.StartsWith("/lots/", StringComparison.Ordinal)) ServeLots(core, e);
             else if (path == "/iso.png") ServeIso(core, e);
             else Serve(core, e);
