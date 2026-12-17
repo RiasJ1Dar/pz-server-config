@@ -25,6 +25,7 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/></symbol>
+    <symbol id="i-stairs" viewBox="0 0 24 24"><path d="M3 20h5v-5h5v-5h5V5h3"/><path d="M3 20h18"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -45,6 +46,7 @@
     <img class="logo" src="icon.png" alt="">
     <button class="rail-btn" data-view="settings" id="tabSettings"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
     <button class="rail-btn" data-view="map" id="tabMap"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
+    <button class="rail-btn" data-view="basements" id="tabBasements"><svg><use href="#i-stairs"/></svg><span data-t="viewBasements"></span></button>
     <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
     <button class="rail-btn" data-view="players" id="tabPlayers"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
     <button class="rail-btn" data-view="launch" id="tabLaunch"><svg><use href="#i-play"/></svg><span data-t="viewLaunch"></span></button>
@@ -123,6 +125,7 @@
 <dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="btn" data-t="close"></button></form></dialog>
 <script src="app.js"></script>
 <script src="map.js"></script>
+<script src="basements.js"></script>
 <script src="mods.js"></script>
 <script src="launch.js"></script>
 <script src="players.js"></script>

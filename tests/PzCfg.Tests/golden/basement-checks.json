@@ -1,0 +1,439 @@
+{
+ "cases": [
+  {
+   "case": "Free spot (find_spots status ok)",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 6003,
+    "y": 5414,
+    "project": null
+   },
+   "output": {
+    "status": "ok",
+    "problems": [],
+    "warnings": [],
+    "footprint": {
+     "x": 6003,
+     "y": 5414,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      6003,
+      5414
+     ],
+     [
+      6003,
+      5415
+     ],
+     [
+      6003,
+      5416
+     ]
+    ],
+    "entry": [
+     6003,
+     5413
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Riverside bunker spot (mods/RiversideColdWarBunker, verified in game)",
+   "input": {
+    "basement": "lot_basement_coldwar_bunker_01",
+    "x": 5997,
+    "y": 5414,
+    "project": null
+   },
+   "output": {
+    "status": "warn",
+    "problems": [],
+    "warnings": [
+     "Вхід на асфальті чи дорозі (5997,5414). Гра проріже діру під сходи, тож перевірте, чи це не проїжджа частина."
+    ],
+    "footprint": {
+     "x": 5997,
+     "y": 5390,
+     "w": 61,
+     "h": 52,
+     "stairDir": "N",
+     "levels": 4
+    },
+    "stairs": [
+     [
+      5997,
+      5414
+     ],
+     [
+      5997,
+      5415
+     ],
+     [
+      5997,
+      5416
+     ]
+    ],
+    "entry": [
+     5997,
+     5413
+    ],
+    "z_range": [
+     -4,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Next to a house: stairs over its wall / rooms",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 6081,
+    "y": 5344,
+    "project": null
+   },
+   "output": {
+    "status": "block",
+    "problems": [
+     "У будинку на місці сходів (6081,5343) стоїть: walls_interior_house_04_5, walls_interior_detailing_01_1, walls_interior_detailing_bathroom_03_1. Потрібна чиста підлога без стін, дверей і меблів."
+    ],
+    "warnings": [
+     "Над підземною частиною стоїть будівель: 1 (житло). Під землею вона їм не заважає.",
+     "Вхід усередині будинку (кімната: kitchen). Гра проріже підлогу й поставить сходи вниз, як у ванільних підвалах."
+    ],
+    "footprint": {
+     "x": 6081,
+     "y": 5344,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      6081,
+      5344
+     ],
+     [
+      6081,
+      5345
+     ],
+     [
+      6081,
+      5346
+     ]
+    ],
+    "entry": [
+     6081,
+     5343
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Inside a house on bare floor (kitchen)",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 6082,
+    "y": 5345,
+    "project": null
+   },
+   "output": {
+    "status": "warn",
+    "problems": [],
+    "warnings": [
+     "Над підземною частиною стоїть будівель: 1 (житло). Під землею вона їм не заважає.",
+     "Вхід усередині будинку (кімната: kitchen). Гра проріже підлогу й поставить сходи вниз, як у ванільних підвалах."
+    ],
+    "footprint": {
+     "x": 6082,
+     "y": 5345,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      6082,
+      5345
+     ],
+     [
+      6082,
+      5346
+     ],
+     [
+      6082,
+      5347
+     ]
+    ],
+    "entry": [
+     6082,
+     5344
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Not a cell of the map (world corner)",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 100,
+    "y": 100,
+    "project": null
+   },
+   "output": {
+    "status": "block",
+    "problems": [
+     "Клітинка 0,0 не належить карті: гра пропустить підвал."
+    ],
+    "warnings": [],
+    "footprint": {
+     "x": 100,
+     "y": 100,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      100,
+      100
+     ],
+     [
+      100,
+      101
+     ],
+     [
+      100,
+      102
+     ]
+    ],
+    "entry": [
+     100,
+     99
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Entry and stairs in water (river)",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 5822,
+    "y": 5211,
+    "project": null
+   },
+   "output": {
+    "status": "block",
+    "problems": [
+     "Вода на вході (5822,5211).",
+     "Вода на вході (5822,5212).",
+     "Вода на вході (5822,5213).",
+     "Вода на вході (5822,5210)."
+    ],
+    "warnings": [
+     "Над частиною підземелля вода (річка чи озеро)."
+    ],
+    "footprint": {
+     "x": 5822,
+     "y": 5211,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      5822,
+      5211
+     ],
+     [
+      5822,
+      5212
+     ],
+     [
+      5822,
+      5213
+     ]
+    ],
+    "entry": [
+     5822,
+     5210
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Over an existing basement (room hall on level -1)",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 6081,
+    "y": 5254,
+    "project": null
+   },
+   "output": {
+    "status": "block",
+    "problems": [
+     "Під землею вже є приміщення: hall, interrogationroom, policeoffice."
+    ],
+    "warnings": [
+     "Над підземною частиною стоїть будівель: 1 (поліція, пожежні, армія). Під землею вона їм не заважає.",
+     "Вхід усередині будинку (кімната: empty). Гра проріже підлогу й поставить сходи вниз, як у ванільних підвалах."
+    ],
+    "footprint": {
+     "x": 6081,
+     "y": 5254,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      6081,
+      5254
+     ],
+     [
+      6081,
+      5255
+     ],
+     [
+      6081,
+      5256
+     ]
+    ],
+    "entry": [
+     6081,
+     5253
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Footprint across a cell border (x 6144), allowed",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 6142,
+    "y": 5321,
+    "project": null
+   },
+   "output": {
+    "status": "warn",
+    "problems": [],
+    "warnings": [
+     "Вхід на асфальті чи дорозі (6142,5321). Гра проріже діру під сходи, тож перевірте, чи це не проїжджа частина."
+    ],
+    "footprint": {
+     "x": 6142,
+     "y": 5321,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      6142,
+      5321
+     ],
+     [
+      6142,
+      5322
+     ],
+     [
+      6142,
+      5323
+     ]
+    ],
+    "entry": [
+     6142,
+     5320
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "case": "Overlaps another placement of the project",
+   "input": {
+    "basement": "lot_basement_house_07_B",
+    "x": 5999,
+    "y": 5416,
+    "project": {
+     "placements": [
+      {
+       "basement": "lot_basement_house_07_B",
+       "x": 5997,
+       "y": 5414,
+       "stairDir": "N"
+      }
+     ]
+    }
+   },
+   "output": {
+    "status": "block",
+    "problems": [
+     "Перетинається з іншим розміщенням (lot_basement_house_07_B на 5997,5414)."
+    ],
+    "warnings": [
+     "Вхід на асфальті чи дорозі (5999,5416). Гра проріже діру під сходи, тож перевірте, чи це не проїжджа частина."
+    ],
+    "footprint": {
+     "x": 5999,
+     "y": 5416,
+     "w": 5,
+     "h": 5,
+     "stairDir": "N",
+     "levels": 1
+    },
+    "stairs": [
+     [
+      5999,
+      5416
+     ],
+     [
+      5999,
+      5417
+     ],
+     [
+      5999,
+      5418
+     ]
+    ],
+    "entry": [
+     5999,
+     5415
+    ],
+    "z_range": [
+     -1,
+     -1
+    ]
+   }
+  }
+ ]
+}

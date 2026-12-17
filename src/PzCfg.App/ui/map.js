@@ -15,6 +15,8 @@
     detail: localStorage.getItem('mapDetail') !== '0', types: localStorage.getItem('mapTypes') === '1',
   };
   const DETAIL = 0.35; // screen pixels per square from which the detailed map (and region labels) is shown
+  // The basements page shows this map with its own side panel, drawing and clicks (basements.js).
+  const ext = () => (S.view === 'basements' ? window.BasementsView : null);
 
   // ---------- helpers ----------
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -256,6 +258,7 @@
     if (!M.view || !M.state) return;
     const info = M.state.map;
     if (!info) drawGrid(g, r);
+    if (ext()) { ext().draw(g, r, M.view.scale); return; }
     const ring = css('--surface') || '#111';
     const rad = Math.max(3.5, Math.min(7, 2.5 + M.view.scale * 4));
     M.regions.forEach((reg, ri) => {
@@ -358,13 +361,14 @@
 
   function renderNote() {
     const n = $('mapNote');
-    const sp = parseSpawnPoint();
-    const msg = sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map && !M.state.lots ? t('noMapImage') : '');
+    const sp = ext() ? null : parseSpawnPoint();
+    const msg = ext()?.note() || (sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map && !M.state.lots ? t('noMapImage') : ''));
     n.textContent = msg;
     n.hidden = !msg;
   }
 
   function hit(sx, sy) {
+    if (ext()) return null;
     let best = null, bd = 12 * 12;
     for (const p of editPoints()) {
       const [x, y] = toScreen(p.x, p.y);
@@ -441,6 +445,7 @@
   // ---------- side panel ----------
   function renderSide() {
     const side = $('mapSide');
+    if (ext()) { ext().renderSide(side); return; }
     side.replaceChildren();
     if (!M.state) { side.append(el('div', { class: 'empty', text: t('mapNoServer') })); return; }
     const st = M.state;
@@ -686,6 +691,8 @@
       list.points[d.i][0] = Math.round(wx);
       list.points[d.i][1] = Math.round(wy);
       draw();
+    } else if (ext()) {
+      if (ext().hover(wx, wy)) draw();
     } else {
       const h = hit(sx, sy);
       if ((h?.i ?? -1) !== (M.hover?.i ?? -1)) { M.hover = h; draw(); }
@@ -698,7 +705,11 @@
     M.drag = null;
     mapEl().classList.remove('panning');
     if (!d || !M.view) return;
-    if (d.kind === 'point' && d.moved) afterEdit();
+    if (d.kind === 'pan' && !d.moved && ext()) {
+      const rect = mapEl().getBoundingClientRect();
+      const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
+      ext().click(wx, wy);
+    } else if (d.kind === 'point' && d.moved) afterEdit();
     else if (d.kind === 'pan' && !d.moved && M.adding) {
       const rect = mapEl().getBoundingClientRect();
       const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
@@ -720,10 +731,11 @@
     }, { passive: false });
     m.addEventListener('dblclick', e => {
       const rect = m.getBoundingClientRect();
-      if (!M.adding) zoomAt(2, e.clientX - rect.left, e.clientY - rect.top);
+      if (ext() ? !ext().placing() : !M.adding) zoomAt(2, e.clientX - rect.left, e.clientY - rect.top);
     });
     m.addEventListener('keydown', e => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && M.selPt) { e.preventDefault(); deleteSelected(); }
+      if (e.key === 'Escape' && ext()) { ext().escape(); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && M.selPt && !ext()) { e.preventDefault(); deleteSelected(); }
       const step = 80 / (M.view?.scale ?? 1);
       if (!M.view) return;
       if (e.key === 'ArrowLeft') M.view.cx -= step; else if (e.key === 'ArrowRight') M.view.cx += step;
@@ -793,7 +805,28 @@
   function isoOverlay(img, g, marks) {
     const pic = el('div', { class: 'iso-pic' }, img);
     const pct = (v, total) => (v / total * 100).toFixed(3) + '%';
+    // Areas (a basement's footprint): outlines on the ground, in picture coordinates.
+    const areas = marks.filter(m => m.w > 1 || m.h > 1);
+    if (areas.length) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'iso-areas');
+      svg.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`);
+      svg.setAttribute('preserveAspectRatio', 'none');
+      for (const a of areas) {
+        const pts = [[a.x, a.y], [a.x + a.w, a.y], [a.x + a.w, a.y + a.h], [a.x, a.y + a.h]].map(([x, y]) => g.at(x, y, a.z).join(',')).join(' ');
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        poly.setAttribute('points', pts);
+        poly.setAttribute('fill', a.color);
+        poly.setAttribute('fill-opacity', '0.18');
+        poly.setAttribute('stroke', a.color);
+        poly.setAttribute('stroke-width', '2');
+        poly.setAttribute('vector-effect', 'non-scaling-stroke');
+        svg.append(poly);
+      }
+      pic.append(svg);
+    }
     for (const m of [...marks].reverse()) {
+      if (m.w > 1 || m.h > 1) continue;
       const [px, py] = g.at(m.x + 0.5, m.y + 0.5, m.z);
       const dot = el('span', { class: 'iso-dot' });
       dot.style.left = pct(px, g.w);
@@ -810,16 +843,18 @@
     return pic;
   }
 
-  function showIso() {
+  function showIso(opts) {
     if (!M.view || !M.state?.lots) return;
-    const [cx, cy, picked] = isoCenter();
+    const ex = opts instanceof Event ? null : opts;
+    if (!ex && ext()?.isoCenter) return ext().closeup();
+    const [cx, cy, picked] = ex ? [ex.x, ex.y, false] : isoCenter();
     const dlg = $('dlg');
     const box = el('div', { class: 'iso-box' });
     const render = () => {
       const n = ISO.size, x = cx - Math.floor(n / 2), y = cy - Math.floor(n / 2);
-      const marks = [];
+      const marks = ex ? [...(ex.marks ?? [])] : [];
       const seen = new Set();
-      M.regions.forEach((reg, ri) => {
+      if (!ex) M.regions.forEach((reg, ri) => {
         let labelled = false;
         for (const p of regionPoints(reg, '')) {
           if (p.x < x || p.y < y || p.x >= x + n || p.y >= y + n || seen.has(p.x + ',' + p.y)) continue;
@@ -835,7 +870,7 @@
       box.classList.remove('full');
       box.replaceChildren(el('p', { class: 'muted', text: t('isoLoading') }));
       const img = new Image();
-      img.alt = t('isoTitle', cx, cy);
+      img.alt = ex?.title ?? t('isoTitle', cx, cy);
       img.onload = () => box.replaceChildren(isoOverlay(img, isoGeom(x, y, n, 0, z1), marks.slice(0, 400)));
       img.onerror = () => box.replaceChildren(el('p', { class: 'muted', text: t('isoFailed') }));
       img.onclick = () => box.classList.toggle('full');
@@ -854,10 +889,10 @@
       onchange: e => { ISO.roofs = e.currentTarget.checked; localStorage.setItem('isoRoofs', ISO.roofs ? '1' : '0'); render(); },
     }), ' ' + t('isoRoofs'));
     $('dlgBody').replaceChildren(
-      el('h3', { text: t('isoTitle', cx, cy) }),
+      el('h3', { text: ex?.title ?? t('isoTitle', cx, cy) }),
       el('div', { class: 'iso-tools' }, el('span', { class: 'muted', text: t('isoSize') }), sizes, roofs),
       box,
-      el('p', { class: 'muted', text: t('isoHint') }),
+      el('p', { class: 'muted', text: ex?.hint ?? t('isoHint') }),
     );
     dlg.classList.add('wide');
     dlg.addEventListener('close', () => dlg.classList.remove('wide'), { once: true });
@@ -872,13 +907,25 @@
     serverChanged: () => {
       if (S.server !== M.server) { M.stale = true; dirty(false); }
       else if (!S.spawnDirty) M.stale = true;
-      if (S.view === 'map') guard(() => load());
+      if (S.view === 'map' || S.view === 'basements') guard(() => load());
     },
     reload: () => { M.stale = true; dirty(false); return guard(() => load(true)); },
     save,
     discard: () => { if (M.state) apply(M.state); },
     texts: () => { if (M.state) renderSide(); renderNote(); layerButtons(); $('mapLegend').dataset.lang = ''; draw(); },
     redraw: draw,
+    iso: showIso,
+    api: {
+      toScreen: (x, y) => toScreen(x, y),
+      fit: b => fit(b),
+      draw,
+      renderSide,
+      mapEl,
+      ready: () => !!M.view && !!M.state,
+      lots: () => !!M.state?.lots,
+      scale: () => M.view?.scale ?? 0,
+      detail: DETAIL,
+    },
     _state: M,
   };
 })();

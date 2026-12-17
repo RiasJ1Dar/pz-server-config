@@ -15,13 +15,14 @@ public static class IsoPicture
     private const long MaxSpritePixels = 40_000_000;
     private static readonly object Gate = new();
 
-    public static byte[] Render(IsoScene scene, string? title = null)
+    /// <param name="crop">Cut the picture to what is drawn (a building without its surroundings).</param>
+    public static byte[] Render(IsoScene scene, string? title = null, bool crop = false)
     {
         byte[]? png = null;
         Exception? error = null;
         var t = new Thread(() =>
         {
-            try { png = Draw(scene, title); }
+            try { png = Draw(scene, title, crop); }
             catch (Exception ex) { error = ex; }
         });
         t.SetApartmentState(ApartmentState.STA);
@@ -32,7 +33,7 @@ public static class IsoPicture
         return png!;
     }
 
-    private static byte[] Draw(IsoScene scene, string? title)
+    private static byte[] Draw(IsoScene scene, string? title, bool crop)
     {
         var bitmaps = Prepare(scene);
         var dv = new DrawingVisual();
@@ -73,7 +74,16 @@ public static class IsoPicture
         var rtb = new RenderTargetBitmap(scene.Width, scene.Height, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(dv);
         var enc = new PngBitmapEncoder();
-        enc.Frames.Add(BitmapFrame.Create(rtb));
+        BitmapSource result = rtb;
+        if (crop && scene.Draws.Count > 0)
+        {
+            var x0 = (int)Math.Clamp(Math.Floor(scene.Draws.Min(d => d.X)) - 4, 0, scene.Width - 1);
+            var y0 = (int)Math.Clamp(Math.Floor(scene.Draws.Min(d => d.Y)) - 4, 0, scene.Height - 1);
+            var x1 = (int)Math.Clamp(Math.Ceiling(scene.Draws.Max(d => d.X + d.W)) + 4, x0 + 1, scene.Width);
+            var y1 = (int)Math.Clamp(Math.Ceiling(scene.Draws.Max(d => d.Y + d.H)) + 4, y0 + 1, scene.Height);
+            result = new CroppedBitmap(rtb, new Int32Rect(x0, y0, x1 - x0, y1 - y0));
+        }
+        enc.Frames.Add(BitmapFrame.Create(result));
         using var ms = new MemoryStream();
         enc.Save(ms);
         return ms.ToArray();

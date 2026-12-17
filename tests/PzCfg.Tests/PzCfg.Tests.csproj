@@ -11,6 +11,9 @@
     <ProjectReference Include="..\..\src\PzCfg.Core\PzCfg.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="golden\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

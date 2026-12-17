@@ -73,18 +73,7 @@ public sealed class IsoScene
     public static IsoScene Build(MapLots lots, TexturePacks packs, int x, int y, int w, int h, int zMin = 0, int zMax = 0,
         double? scale = null, IEnumerable<MapMark>? marks = null, Erosion? erosion = null)
     {
-        if (w < 1 || h < 1 || w > MaxSide || h > MaxSide) throw new ArgumentOutOfRangeException(nameof(w), $"area must be 1..{MaxSide} squares a side");
-        if (zMax < zMin) (zMin, zMax) = (zMax, zMin);
-        zMin = Math.Clamp(zMin, -32, 31);
-        zMax = Math.Clamp(zMax, zMin, 31);
-        var s = Math.Clamp(scale ?? Math.Min(0.5, MaxPictureWidth / ((w + h) * DW / 2)), 0.05, 1.0);
-        var top = 448 + (zMax - zMin) * LH;
-        var scene = new IsoScene
-        {
-            X = x, Y = y, W = w, H = h, ZMin = zMin, ZMax = zMax, Scale = s, _top = top,
-            Width = (int)((w + h) * DW / 2 * s) + 4,
-            Height = (int)((top + (w + h) * DH / 2 + DH) * s) + 4,
-        };
+        var scene = New(x, y, w, h, ref zMin, ref zMax, scale);
 
         // Squares: (z, x, y) -> tile names, from every cell the area touches.
         var squares = new List<(int Z, int X, int Y, IReadOnlyList<string> Tiles)>();
@@ -106,6 +95,40 @@ public sealed class IsoScene
                                 squares.Add((z, wx, wy, tiles));
                             }
             }
+        scene.Paint(packs, squares, marks, erosion is null);
+        return scene;
+    }
+
+    private static IsoScene New(int x, int y, int w, int h, ref int zMin, ref int zMax, double? scale)
+    {
+        if (w < 1 || h < 1 || w > MaxSide || h > MaxSide) throw new ArgumentOutOfRangeException(nameof(w), $"area must be 1..{MaxSide} squares a side");
+        if (zMax < zMin) (zMin, zMax) = (zMax, zMin);
+        zMin = Math.Clamp(zMin, -32, 31);
+        zMax = Math.Clamp(zMax, zMin, 31);
+        var s = Math.Clamp(scale ?? Math.Min(0.5, MaxPictureWidth / ((w + h) * DW / 2)), 0.05, 1.0);
+        var top = 448 + (zMax - zMin) * LH;
+        return new IsoScene
+        {
+            X = x, Y = y, W = w, H = h, ZMin = zMin, ZMax = zMax, Scale = s, _top = top,
+            Width = (int)((w + h) * DW / 2 * s) + 4,
+            Height = (int)((top + (w + h) * DH / 2 + DH) * s) + 4,
+        };
+    }
+
+    /// <summary>A picture of squares that do not come from the map, such as one level of a basement building (.pzby).</summary>
+    public static IsoScene FromSquares(TexturePacks packs, List<(int Z, int X, int Y, IReadOnlyList<string> Tiles)> squares,
+        int x, int y, int w, int h, int zMin = 0, int zMax = 0, double? scale = null)
+    {
+        var scene = New(x, y, w, h, ref zMin, ref zMax, scale);
+        scene.Paint(packs, squares.Where(q => q.Z >= zMin && q.Z <= zMax).ToList(), null, false);
+        return scene;
+    }
+
+    private void Paint(TexturePacks packs, List<(int Z, int X, int Y, IReadOnlyList<string> Tiles)> squares, IEnumerable<MapMark>? marks, bool treeFallback)
+    {
+        var scene = this;
+        var s = Scale;
+        int zMin = ZMin, zMax = ZMax;
         squares.Sort((a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : (a.X + a.Y) != (b.X + b.Y) ? (a.X + a.Y).CompareTo(b.X + b.Y) : a.X.CompareTo(b.X));
         scene.Squares = squares.Count;
 
@@ -115,7 +138,7 @@ public sealed class IsoScene
             foreach (var name in tiles)
             {
                 if (name.Length == 0) continue;
-                var sp = packs.Sprite(name) ?? (erosion is null ? Tree(packs, name, wx, wy) : null);
+                var sp = packs.Sprite(name) ?? (treeFallback ? Tree(packs, name, wx, wy) : null);
                 if (sp is null) { scene.Missing[name] = scene.Missing.GetValueOrDefault(name) + 1; continue; }
                 // 1x sprites in a mod's pack (64x128 frames) are drawn at twice their size.
                 var k = sp.FrameW == 64 && sp.FrameH == 128 ? 2 * s : s;
@@ -143,6 +166,5 @@ public sealed class IsoScene
             var ly = point ? pts.Min(p => p.Y) - 6 : pts.Average(p => p.Y);
             scene.Shapes.Add(new IsoShape(pts, lx, ly, m.Label, m.Color, point));
         }
-        return scene;
     }
 }

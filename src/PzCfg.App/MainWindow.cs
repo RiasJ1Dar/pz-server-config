@@ -66,6 +66,7 @@ public sealed class MainWindow : Window
             if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
             else if (path.StartsWith("/lots/", StringComparison.Ordinal)) ServeLots(core, e);
             else if (path == "/iso.png") ServeIso(core, e);
+            else if (path == "/bsm.png") ServeBasement(core, e);
             else Serve(core, e);
         };
         core.NavigationStarting += (_, e) =>
@@ -85,7 +86,11 @@ public sealed class MainWindow : Window
             core.PostWebMessageAsJson(reply);
         };
         if (Environment.GetEnvironmentVariable("PZCFG_UITEST") is { Length: > 0 } test && File.Exists(test))
+        {
+            // The test script names its steps in document.title; the window shows it, so a screenshot tool can wait for it.
+            core.DocumentTitleChanged += (_, _) => Title = "PZ Server Config · " + core.DocumentTitle;
             core.NavigationCompleted += async (_, _) => await RunUiTestAsync(core, test);
+        }
         _web.Source = new Uri(Origin + "index.html");
     }
 
@@ -150,6 +155,20 @@ public sealed class MainWindow : Window
             catch (Exception ex) { Debug.WriteLine(ex); png = null; }
         }
         Respond(core, e, png, "no-store");
+    }
+
+    /// <summary>/bsm.png?name=… → the picture of a catalog basement.</summary>
+    private async void ServeBasement(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        using var deferral = e.GetDeferral();
+        byte[]? png = null;
+        var name = System.Web.HttpUtility.ParseQueryString(new Uri(e.Request.Uri).Query)["name"];
+        if (name is not null && System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z0-9_]+$"))
+        {
+            try { png = await Task.Run(() => _bridge.BasementThumb(name)); }
+            catch (Exception ex) { Debug.WriteLine(ex); png = null; }
+        }
+        Respond(core, e, png, "max-age=3600");
     }
 
     private static void Respond(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, byte[]? png, string cache) =>

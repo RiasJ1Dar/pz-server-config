@@ -6,6 +6,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\schema\*.json" LogicalName="schema.%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\i18n\*.json" LogicalName="i18n.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\basement-names.json" LogicalName="basement-names.json" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />

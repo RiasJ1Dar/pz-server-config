@@ -85,6 +85,7 @@ function applyTexts() {
   }
   applyTheme();
   updateSave();
+  if (window.BasementsView) window.BasementsView.texts();
   if (window.MapView) window.MapView.texts();
   if (window.ModsView) window.ModsView.texts();
   if (window.LaunchView) window.LaunchView.texts();
@@ -122,16 +123,19 @@ function cycleTheme() {
   localStorage.setItem('theme', THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
   applyTheme();
 }
-const VIEWS = { settings: 'tabSettings', map: 'tabMap', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch', console: 'tabConsole' };
+const VIEWS = { settings: 'tabSettings', map: 'tabMap', basements: 'tabBasements', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch', console: 'tabConsole' };
 function showView(v) {
   S.view = v in VIEWS ? v : 'settings';
   localStorage.setItem('view', S.view);
+  // The basements page shares the map: the same section with its own side panel.
+  const section = S.view === 'basements' ? 'map' : S.view;
   for (const [name, tab] of Object.entries(VIEWS)) {
-    $('view-' + name).hidden = S.view !== name;
+    if (name !== 'basements') $('view-' + name).hidden = section !== name;
     $(tab).classList.toggle('active', S.view === name);
     $(tab).setAttribute('aria-current', S.view === name ? 'page' : 'false');
   }
-  if (S.view === 'map' && window.MapView) window.MapView.show();
+  if ((S.view === 'map' || S.view === 'basements') && window.MapView) window.MapView.show();
+  if (S.view === 'basements' && window.BasementsView) window.BasementsView.show();
   if (S.view === 'mods' && window.ModsView) window.ModsView.show();
   if (S.view === 'launch' && window.LaunchView) window.LaunchView.show();
   if (S.view === 'players' && window.PlayersView) window.PlayersView.show();
@@ -165,6 +169,7 @@ function applyState(data, keepPending = false) {
   S.data = data;
   S.byId = new Map(data.options.map(o => [o.id, o]));
   if (!keepPending) { S.pending.clear(); S.errors.clear(); }
+  if (window.BasementsView) window.BasementsView.serverChanged();
   if (window.MapView) window.MapView.serverChanged(keepPending);
   if (window.ModsView) window.ModsView.serverChanged(keepPending);
   if (window.LaunchView) window.LaunchView.serverChanged();
@@ -485,6 +490,7 @@ $('discard').addEventListener('click', () => {
 });
 $('tabSettings').addEventListener('click', () => showView('settings'));
 $('tabMap').addEventListener('click', () => showView('map'));
+$('tabBasements').addEventListener('click', () => showView('basements'));
 $('tabMods').addEventListener('click', () => showView('mods'));
 $('tabLaunch').addEventListener('click', () => showView('launch'));
 $('tabPlayers').addEventListener('click', () => showView('players'));
@@ -541,6 +547,6 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('search').focus(); $('search').select(); }
 });
 
-window.App = { S, call, t, el, icon, toast, guard, updateSave, $, showView };
+window.App = { S, call, t, el, icon, toast, guard, updateSave, $, showView, reloadServer: () => guard(() => load(S.server, true)) };
 applyTheme();
 start().then(() => showView(localStorage.getItem('view') || 'settings')).catch(e => toast(e.message, true));

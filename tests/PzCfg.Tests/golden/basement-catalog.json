@@ -1,0 +1,75 @@
+{
+ "total_with_pzby": 332,
+ "items": [
+  {
+   "name": "lot_basement_coldwar_bunker_01",
+   "width": 61,
+   "height": 52,
+   "stairx": 0,
+   "stairy": 24,
+   "stairDir": "N",
+   "levels": 4,
+   "registered_by_game": false
+  },
+  {
+   "name": "lot_basement_house_07_B",
+   "width": 5,
+   "height": 5,
+   "stairx": 0,
+   "stairy": 0,
+   "stairDir": "N",
+   "levels": 1,
+   "registered_by_game": true
+  },
+  {
+   "name": "lot_basement_house_42",
+   "width": 10,
+   "height": 8,
+   "stairx": 4,
+   "stairy": 6,
+   "stairDir": "W",
+   "levels": 1,
+   "registered_by_game": true
+  },
+  {
+   "name": "lot_basement_gunclub_01",
+   "width": 21,
+   "height": 7,
+   "stairx": 19,
+   "stairy": 1,
+   "stairDir": "N",
+   "levels": 1,
+   "registered_by_game": false
+  },
+  {
+   "name": "lot_basement_house_07_empty",
+   "width": 5,
+   "height": 5,
+   "stairx": 0,
+   "stairy": 0,
+   "stairDir": "N",
+   "levels": 1,
+   "registered_by_game": true
+  },
+  {
+   "name": "basement1",
+   "width": 20,
+   "height": 20,
+   "stairx": 3,
+   "stairy": 9,
+   "stairDir": "N",
+   "levels": 1,
+   "registered_by_game": false
+  },
+  {
+   "name": "lot_basement_government_06_secret",
+   "width": 179,
+   "height": 109,
+   "stairx": 22,
+   "stairy": 59,
+   "stairDir": "W",
+   "levels": 17,
+   "registered_by_game": false
+  }
+ ]
+}

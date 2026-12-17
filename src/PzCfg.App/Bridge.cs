@@ -8,7 +8,7 @@ using PzCfg.Core;
 namespace PzCfg.App;
 
 /// <summary>Answers the page's requests: {id, method, params} → {id, result} or {id, error}.</summary>
-public sealed class Bridge
+public sealed partial class Bridge
 {
     private readonly Window _owner;
     private readonly Settings _settings;
@@ -92,6 +92,11 @@ public sealed class Bridge
         "players" => PlayersApi.State(_ws.Open(p["server"]!.GetValue<string>())),
         "playersAction" => PlayersAction(p),
         "rconEnable" => RconEnable(p["server"]!.GetValue<string>()),
+        "bsmState" => BasementState(p["server"]!.GetValue<string>()),
+        "bsmCheck" => BasementCheckAt(p),
+        "bsmSave" => BasementSave(p),
+        "bsmAddToMods" => BasementAddToMods(p),
+        "bsmNewWorld" => BasementNewWorld(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
