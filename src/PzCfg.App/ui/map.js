@@ -15,8 +15,6 @@
     detail: localStorage.getItem('mapDetail') !== '0', types: localStorage.getItem('mapTypes') === '1',
   };
   const DETAIL = 0.35; // screen pixels per square from which the detailed map (and region labels) is shown
-  // The basements page shows this map with its own side panel, drawing and clicks (basements.js).
-  const ext = () => (S.view === 'basements' ? window.BasementsView : null);
 
   // ---------- helpers ----------
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -258,7 +256,6 @@
     if (!M.view || !M.state) return;
     const info = M.state.map;
     if (!info) drawGrid(g, r);
-    if (ext()) { ext().draw(g, r, M.view.scale); return; }
     const ring = css('--surface') || '#111';
     const rad = Math.max(3.5, Math.min(7, 2.5 + M.view.scale * 4));
     M.regions.forEach((reg, ri) => {
@@ -361,14 +358,13 @@
 
   function renderNote() {
     const n = $('mapNote');
-    const sp = ext() ? null : parseSpawnPoint();
-    const msg = ext()?.note() || (sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map && !M.state.lots ? t('noMapImage') : ''));
+    const sp = parseSpawnPoint();
+    const msg = (sp ? t('spawnPointSet', M.state.spawnPoint) : (M.state && !M.state.map && !M.state.lots ? t('noMapImage') : ''));
     n.textContent = msg;
     n.hidden = !msg;
   }
 
   function hit(sx, sy) {
-    if (ext()) return null;
     let best = null, bd = 12 * 12;
     for (const p of editPoints()) {
       const [x, y] = toScreen(p.x, p.y);
@@ -445,7 +441,6 @@
   // ---------- side panel ----------
   function renderSide() {
     const side = $('mapSide');
-    if (ext()) { ext().renderSide(side); return; }
     side.replaceChildren();
     if (!M.state) { side.append(el('div', { class: 'empty', text: t('mapNoServer') })); return; }
     const st = M.state;
@@ -691,8 +686,6 @@
       list.points[d.i][0] = Math.round(wx);
       list.points[d.i][1] = Math.round(wy);
       draw();
-    } else if (ext()) {
-      if (ext().hover(wx, wy)) draw();
     } else {
       const h = hit(sx, sy);
       if ((h?.i ?? -1) !== (M.hover?.i ?? -1)) { M.hover = h; draw(); }
@@ -705,11 +698,7 @@
     M.drag = null;
     mapEl().classList.remove('panning');
     if (!d || !M.view) return;
-    if (d.kind === 'pan' && !d.moved && ext()) {
-      const rect = mapEl().getBoundingClientRect();
-      const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
-      ext().click(wx, wy);
-    } else if (d.kind === 'point' && d.moved) afterEdit();
+    if (d.kind === 'point' && d.moved) afterEdit();
     else if (d.kind === 'pan' && !d.moved && M.adding) {
       const rect = mapEl().getBoundingClientRect();
       const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
@@ -731,11 +720,10 @@
     }, { passive: false });
     m.addEventListener('dblclick', e => {
       const rect = m.getBoundingClientRect();
-      if (ext() ? !ext().placing() : !M.adding) zoomAt(2, e.clientX - rect.left, e.clientY - rect.top);
+      if (!M.adding) zoomAt(2, e.clientX - rect.left, e.clientY - rect.top);
     });
     m.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && ext()) { ext().escape(); return; }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && M.selPt && !ext()) { e.preventDefault(); deleteSelected(); }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && M.selPt) { e.preventDefault(); deleteSelected(); }
       const step = 80 / (M.view?.scale ?? 1);
       if (!M.view) return;
       if (e.key === 'ArrowLeft') M.view.cx -= step; else if (e.key === 'ArrowRight') M.view.cx += step;
@@ -846,7 +834,6 @@
   function showIso(opts) {
     if (!M.view || !M.state?.lots) return;
     const ex = opts instanceof Event ? null : opts;
-    if (!ex && ext()?.isoCenter) return ext().closeup();
     const [cx, cy, picked] = ex ? [ex.x, ex.y, false] : isoCenter();
     const dlg = $('dlg');
     const box = el('div', { class: 'iso-box' });
@@ -907,7 +894,7 @@
     serverChanged: () => {
       if (S.server !== M.server) { M.stale = true; dirty(false); }
       else if (!S.spawnDirty) M.stale = true;
-      if (S.view === 'map' || S.view === 'basements') guard(() => load());
+      if (S.view === 'map') guard(() => load());
     },
     reload: () => { M.stale = true; dirty(false); return guard(() => load(true)); },
     save,

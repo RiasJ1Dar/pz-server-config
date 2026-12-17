@@ -53,6 +53,7 @@ public sealed partial class Bridge
                 "launchUpdate" => await LaunchUpdateAsync(p),
                 "launchServerUpdate" => await LaunchServerUpdateAsync(p, null),
                 "launchServerInstall" => await LaunchServerInstallAsync(p),
+                "worldEditorOpen" => await WorldEditorOpenAsync(p),
                 "downloadSteamCmd" => await DownloadSteamCmdAsync(),
                 "rcon" => await RconStateAsync(p),
                 "rconAction" => await RconActionAsync(p),
@@ -96,12 +97,12 @@ public sealed partial class Bridge
         "rconEnable" => RconEnable(p["server"]!.GetValue<string>()),
         "serverLog" => ServerLogTail(p),
         "openLog" => OpenLog(),
-        "bsmState" => BasementState(p["server"]!.GetValue<string>()),
-        "bsmCheck" => BasementCheckAt(p),
-        "bsmSave" => BasementSave(p),
-        "bsmAddToMods" => BasementAddToMods(p),
-        "bsmAddLiftMod" => BasementAddLiftMod(p),
-        "bsmNewWorld" => BasementNewWorld(p["server"]!.GetValue<string>()),
+        "worldState" => WorldState(p["server"]!.GetValue<string>()),
+        "worldInstall" => WorldInstall(p),
+        "worldEnable" => WorldEnable(p),
+        "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
+        "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
+        "worldEditorPick" => WorldEditorPick(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };
 
@@ -704,6 +705,8 @@ public sealed class Settings
     public bool? UpdateServer { get; set; }
     public bool? SteamMode { get; set; }
     public int? MemoryGb { get; set; }
+    /// <summary>The world editor's folder (worldeditor.py); null = found next to this app's "apps" folder.</summary>
+    public string? WorldEditorDir { get; set; }
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PzServerConfig", "settings.json");

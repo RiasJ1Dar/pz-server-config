@@ -46,7 +46,7 @@
     <img class="logo" src="icon.png" alt="">
     <button class="rail-btn" data-view="settings" id="tabSettings"><svg><use href="#i-sliders"/></svg><span data-t="viewSettings"></span></button>
     <button class="rail-btn" data-view="map" id="tabMap"><svg><use href="#i-map"/></svg><span data-t="viewMap"></span></button>
-    <button class="rail-btn" data-view="basements" id="tabBasements"><svg><use href="#i-stairs"/></svg><span data-t="viewBasements"></span></button>
+    <button class="rail-btn" data-view="world" id="tabWorld"><svg><use href="#i-stairs"/></svg><span data-t="viewWorld"></span></button>
     <button class="rail-btn" data-view="mods" id="tabMods"><svg><use href="#i-puzzle"/></svg><span data-t="viewMods"></span></button>
     <button class="rail-btn" data-view="players" id="tabPlayers"><svg><use href="#i-users"/></svg><span data-t="viewPlayers"></span></button>
     <button class="rail-btn" data-view="launch" id="tabLaunch"><svg><use href="#i-play"/></svg><span data-t="viewLaunch"></span></button>
@@ -118,6 +118,7 @@
     </section>
     <section class="view" id="view-players" hidden><main id="playersMain" class="main players-main" tabindex="-1"></main></section>
     <section class="view" id="view-launch" hidden><main id="launchMain" class="main launch-main" tabindex="-1"></main></section>
+    <section class="view" id="view-world" hidden><main id="worldMain" class="main world-main" tabindex="-1"></main></section>
     <section class="view" id="view-console" hidden><main id="consoleMain" class="main console-main" tabindex="-1"></main></section>
   </div>
 </div>
@@ -125,7 +126,7 @@
 <dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="btn" data-t="close"></button></form></dialog>
 <script src="app.js"></script>
 <script src="map.js"></script>
-<script src="basements.js"></script>
+<script src="world.js"></script>
 <script src="mods.js"></script>
 <script src="launch.js"></script>
 <script src="players.js"></script>

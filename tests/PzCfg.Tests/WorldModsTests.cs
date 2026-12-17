@@ -1,0 +1,105 @@
+using PzCfg.Core;
+using Xunit;
+
+namespace PzCfg.Tests;
+
+/// <summary>World mods made by the world editor: finding the editor, telling built mods from drafts, putting one on the server.</summary>
+public class WorldModsTests : IDisposable
+{
+    private readonly string root = Path.Combine(Path.GetTempPath(), "pzcfg-world-" + Guid.NewGuid().ToString("N"));
+
+    public WorldModsTests() => Directory.CreateDirectory(root);
+
+    public void Dispose() { try { Directory.Delete(root, true); } catch (IOException) { } }
+
+    private string Write(string rel, string text = "x")
+    {
+        var p = Path.Combine(root, rel);
+        Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+        File.WriteAllText(p, text);
+        return p;
+    }
+
+    private string BuiltMod(string modsDir, string id, bool lift = false, string? map = null)
+    {
+        Write($@"{modsDir}\{id}\worlded-project.json", $$"""{"mod_id":"{{id}}","name":"Нора {{id}}","placements":[{"basement":"a"},{"basement":"b"}]}""");
+        Write($@"{modsDir}\{id}\42\mod.info", $"name=Нора {id}\nid={id}\n");
+        Write($@"{modsDir}\{id}\42\media\lua\shared\{id}\Basements.lua", "{x=1, y=2, stairDir=\"N\", choices={\"a\"}}");
+        if (lift) Write($@"{modsDir}\{id}\42\media\lua\shared\{id}\BunkerLiftData.lua", "return {}");
+        if (map is not null) Write($@"{modsDir}\{id}\42\media\maps\{map}\map.info", "title=x");
+        var t = DateTime.UtcNow.AddMinutes(-5);
+        File.SetLastWriteTimeUtc(Path.Combine(root, modsDir, id, "worlded-project.json"), t);
+        File.SetLastWriteTimeUtc(Path.Combine(root, modsDir, id, "42", "mod.info"), t.AddMinutes(1));
+        return Path.Combine(root, modsDir, id);
+    }
+
+    [Fact]
+    public void TheEditorIsFoundNextToTheAppsFolder()
+    {
+        Write(@"work\apps\pz-world-editor\worldeditor.py");
+        Write(@"work\apps\pz-world-editor\WorldEditor.cmd");
+        var exe = Path.Combine(root, @"work\apps\server-config\src\PzCfg.App\bin\Release");
+        Directory.CreateDirectory(exe);
+        var found = WorldEditorApp.Find(null, exe);
+        Assert.Equal(Path.Combine(root, @"work\apps\pz-world-editor"), found);
+        Assert.Equal(Path.Combine(root, "work"), WorldEditorApp.WorkDir(found!));
+        Assert.Equal(Path.Combine(root, @"work\mods"), WorldEditorApp.ModsDir(found!));
+        Assert.EndsWith("WorldEditor.cmd", WorldEditorApp.Entry(found!));
+        // A folder chosen in the settings wins; a folder without the editor is not one.
+        Write(@"elsewhere\ed\worldeditor.py");
+        Assert.Equal(Path.Combine(root, @"elsewhere\ed"), WorldEditorApp.Find(Path.Combine(root, @"elsewhere\ed"), exe));
+        Assert.Equal(found, WorldEditorApp.Find(Path.Combine(root, "elsewhere"), exe));
+        Assert.Null(WorldEditorApp.Find(null, Path.Combine(root, "elsewhere")));
+        Assert.Equal("mod=My%20Mod&x=10&y=20", WorldEditorApp.Query("My Mod", 10, 20));
+        Assert.Equal("", WorldEditorApp.Query(null));
+    }
+
+    [Fact]
+    public void BuiltModsDraftsAndOtherMods()
+    {
+        BuiltMod("mods", "Built", lift: true, map: "Muldraugh Moved");
+        Write(@"mods\Draft\worlded-project.json", """{"mod_id":"Draft","name":"Чернетка","placements":[]}""");
+        var stale = BuiltMod("mods", "Stale");
+        File.SetLastWriteTimeUtc(Path.Combine(stale, "worlded-project.json"), DateTime.UtcNow);
+        Write(@"mods\Other\42\mod.info", "name=Other\nid=Other\n");
+        var list = WorldMods.List(Path.Combine(root, "mods"));
+        Assert.Equal(["Built", "Stale", "Draft"], list.Select(m => m.Id).OrderBy(x => x == "Draft").ThenBy(x => x));
+        var b = list.Single(m => m.Id == "Built");
+        Assert.True(b.Built);
+        Assert.False(b.Stale);
+        Assert.True(b.Lift);
+        Assert.Equal(["Muldraugh Moved"], b.Maps);
+        Assert.Equal(2, b.Basements);
+        Assert.Equal("Нора Built", b.Name);
+        Assert.False(list.Single(m => m.Id == "Draft").Built);
+        Assert.True(list.Single(m => m.Id == "Stale").Stale);
+        Assert.Empty(WorldMods.List(Path.Combine(root, "missing")));
+    }
+
+    [Fact]
+    public void InstallCopiesWithoutTheProjectAndKeepsTheOldCopy()
+    {
+        var src = BuiltMod(@"work\mods", "Nora", lift: true);
+        var profileMods = Path.Combine(root, @"profile\mods");
+        var backups = Path.Combine(root, @"profile\pzcfg-backups\_mods");
+        var first = WorldMods.Install(src, profileMods, backups);
+        Assert.Null(first.Backup);
+        Assert.True(File.Exists(Path.Combine(first.Dir, @"42\media\lua\shared\Nora\Basements.lua")));
+        Assert.False(File.Exists(Path.Combine(first.Dir, "worlded-project.json")));
+        Assert.Equal(WorldMods.Fingerprint(src), WorldMods.Fingerprint(first.Dir));
+
+        // A new build in the editor: the server's copy is older until it is installed again.
+        File.WriteAllText(Path.Combine(src, @"42\media\lua\shared\Nora\Basements.lua"), "changed");
+        Assert.NotEqual(WorldMods.Fingerprint(src), WorldMods.Fingerprint(first.Dir));
+        var second = WorldMods.Install(src, profileMods, backups);
+        Assert.NotNull(second.Backup);
+        Assert.Equal("{x=1, y=2, stairDir=\"N\", choices={\"a\"}}", File.ReadAllText(Path.Combine(second.Backup!, @"42\media\lua\shared\Nora\Basements.lua")));
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(second.Dir, @"42\media\lua\shared\Nora\Basements.lua")));
+        Assert.Equal(WorldMods.Fingerprint(src), WorldMods.Fingerprint(second.Dir));
+
+        // A draft is not put on a server.
+        Write(@"work\mods\Draft\worlded-project.json", """{"mod_id":"Draft","placements":[]}""");
+        var ex = Assert.Throws<InvalidOperationException>(() => WorldMods.Install(Path.Combine(root, @"work\mods\Draft"), profileMods, backups));
+        Assert.Equal("world.notBuilt", ex.Message);
+    }
+}
