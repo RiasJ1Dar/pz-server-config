@@ -72,7 +72,7 @@ public static class Launcher
     {
         AttachConsole(-1);
         var output = Console.Out;
-        void Log(string line) { lock (output) { output.WriteLine("[PZ Server Config] " + line); output.Flush(); } }
+        void Log(string line) { lock (output) { output.WriteLine("[PZ Server Studio] " + line); output.Flush(); } }
         try
         {
             var settings = Settings.Load();
@@ -118,32 +118,32 @@ public static class Launcher
             if (o.UpdateServer)
             {
                 var info = ServerInstall.Server(opts.InstallDir);
-                if (info.SteamLibrary) output.WriteLine("[PZ Server Config] The server is in a Steam library: Steam updates it.");
+                if (info.SteamLibrary) output.WriteLine("[PZ Server Studio] The server is in a Steam library: Steam updates it.");
                 else
                 {
-                    output.WriteLine($"[PZ Server Config] Updating the server in {opts.InstallDir} ...");
+                    output.WriteLine($"[PZ Server Studio] Updating the server in {opts.InstallDir} ...");
                     var su = UpdateServerAsync(ws.GameDir, opts.InstallDir, opts.SteamCmd, line => output.WriteLine("  " + line)).GetAwaiter().GetResult();
-                    output.WriteLine("[PZ Server Config] Server: " + (su.Ok ? "OK " + su.Version : "FAILED (" + (su.Detail ?? su.Error) + ")"));
+                    output.WriteLine("[PZ Server Studio] Server: " + (su.Ok ? "OK " + su.Version : "FAILED (" + (su.Detail ?? su.Error) + ")"));
                     failed |= !su.Ok;
                 }
                 var game = GameVersionReader.OfInstall(ws.GameDir);
                 var srv = GameVersionReader.OfInstall(opts.InstallDir);
                 if (game is not null && srv is not null && game != srv)
-                    output.WriteLine($"[PZ Server Config] WARNING: the game is {game}, the server is {srv}. Players cannot join a server of another version.");
+                    output.WriteLine($"[PZ Server Studio] WARNING: the game is {game}, the server is {srv}. Players cannot join a server of another version.");
             }
             if (!o.UpdateMods) return failed ? 1 : 0;
             var ids = DedicatedServer.WorkshopIds(cfg);
-            output.WriteLine($"[PZ Server Config] {server}: {ids.Count} Workshop item(s)");
+            output.WriteLine($"[PZ Server Studio] {server}: {ids.Count} Workshop item(s)");
             if (ids.Count == 0) return failed ? 1 : 0;
             var r = UpdateAsync(cfg, ws.ProfileDir, opts, line => output.WriteLine("  " + line)).GetAwaiter().GetResult();
             foreach (var i in r.Items)
-                output.WriteLine($"[PZ Server Config] {i.Id}: {(i.Ok ? "OK" : "FAILED")}{(i.Message is null ? "" : " (" + i.Message + ")")}");
-            foreach (var s in r.Synced) output.WriteLine("[PZ Server Config] copied to " + s);
+                output.WriteLine($"[PZ Server Studio] {i.Id}: {(i.Ok ? "OK" : "FAILED")}{(i.Message is null ? "" : " (" + i.Message + ")")}");
+            foreach (var s in r.Synced) output.WriteLine("[PZ Server Studio] copied to " + s);
             return r.Ok && !failed ? 0 : 1;
         }
         catch (Exception ex)
         {
-            output.WriteLine("[PZ Server Config] " + ex.Message);
+            output.WriteLine("[PZ Server Studio] " + ex.Message);
             return 1;
         }
         finally

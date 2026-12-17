@@ -525,7 +525,7 @@
     "isoFailed": "Could not draw it: the program found no map files or game textures.",
     "isoHint": "Click the picture to see it full size. Spawn points are marked in their region's colour.",
     "isoHere": "Here",
-    "updateBar": "PZ Server Config {0} is out (you have {1}).",
+    "updateBar": "PZ Server Studio {0} is out (you have {1}).",
     "updateApply": "Update",
     "updateNotes": "What's new",
     "updatePage": "Release page",

@@ -29,7 +29,7 @@ public sealed record ConnectivityReport(
 /// </summary>
 public static class Connectivity
 {
-    public const string RuleName = "Project Zomboid server (PZ Server Config)";
+    public const string RuleName = "Project Zomboid server (PZ Server Studio)";
 
     public static List<string> LanIps() =>
         NetworkInterface.GetAllNetworkInterfaces()

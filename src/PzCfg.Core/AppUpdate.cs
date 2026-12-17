@@ -17,7 +17,7 @@ public sealed record UpdateInfo(
 /// </summary>
 public static partial class AppUpdate
 {
-    public const string Repo = "RiasJ1Dar/pz-server-config";
+    public const string Repo = "RiasJ1Dar/pz-server-studio";
     public const string SumsName = "SHA256SUMS.txt";
     public static string LatestApi => $"https://api.github.com/repos/{Repo}/releases/latest";
 

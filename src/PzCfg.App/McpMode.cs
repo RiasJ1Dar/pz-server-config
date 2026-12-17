@@ -25,7 +25,7 @@ public static class McpMode
         builder.Services
             .AddMcpServer(o =>
             {
-                o.ServerInfo = new() { Name = "pz-server-config", Version = Program.AppVersion };
+                o.ServerInfo = new() { Name = "pz-server-studio", Version = Program.AppVersion };
                 o.ServerInstructions =
                     "Edits Project Zomboid (Build 42) server settings: <profile>\\Server\\<name>.ini and <name>_SandboxVars.lua. " +
                     "Values are checked like the game checks them, and every save makes a backup first. " +

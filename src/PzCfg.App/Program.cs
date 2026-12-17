@@ -62,7 +62,7 @@ public static class Program
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         app.DispatcherUnhandledException += (_, e) =>
         {
-            MessageBox.Show(e.Exception.ToString(), "PZ Server Config", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(e.Exception.ToString(), "PZ Server Studio", MessageBoxButton.OK, MessageBoxImage.Error);
             e.Handled = true;
         };
         app.Run(new MainWindow(options));

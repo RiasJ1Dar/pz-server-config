@@ -52,7 +52,7 @@ public class ConnectivityTests
 
     [Fact]
     public void TheFirewallCommandNamesTheRuleAndPorts() =>
-        Assert.Equal("advfirewall firewall add rule name=\"Project Zomboid server (PZ Server Config)\" dir=in action=allow protocol=UDP localport=16261,16262",
+        Assert.Equal("advfirewall firewall add rule name=\"Project Zomboid server (PZ Server Studio)\" dir=in action=allow protocol=UDP localport=16261,16262",
             Connectivity.FirewallCommand([16261, 16262]));
 }
 

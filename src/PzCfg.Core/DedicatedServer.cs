@@ -265,7 +265,7 @@ public static class DedicatedServer
         var java = Path.Combine(o.InstallDir, "jre64", "bin", "java.exe");
         var sb = new System.Text.StringBuilder();
         sb.Append("@echo off").Append(nl).Append("chcp 65001 >nul").Append(nl);
-        sb.Append("rem PZ Server Config: start of the dedicated server \"").Append(server).Append('"').Append(nl);
+        sb.Append("rem PZ Server Studio: start of the dedicated server \"").Append(server).Append('"').Append(nl);
         var flag = ServerRestart.FlagPath(profile, server);
         if (o.Restart is not null)
         {
@@ -301,7 +301,7 @@ public static class DedicatedServer
         {
             sb.Append("if exist ").Append(Quote(flag)).Append(" (").Append(nl);
             sb.Append("  del ").Append(Quote(flag)).Append(nl);
-            sb.Append("  echo [PZ Server Config] Scheduled restart: starting the server again in 10 s...").Append(nl);
+            sb.Append("  echo [PZ Server Studio] Scheduled restart: starting the server again in 10 s...").Append(nl);
             sb.Append("  timeout /t 10 /nobreak >nul").Append(nl);
             sb.Append("  goto loop").Append(nl);
             sb.Append(')').Append(nl);

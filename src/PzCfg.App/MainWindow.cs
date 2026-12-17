@@ -19,7 +19,7 @@ public sealed class MainWindow : Window
 
     public MainWindow(CliOptions options)
     {
-        Title = "PZ Server Config";
+        Title = "PZ Server Studio";
         Width = 1320;
         Height = 880;
         MinWidth = 900;
@@ -100,7 +100,7 @@ public sealed class MainWindow : Window
         if (Environment.GetEnvironmentVariable("PZCFG_UITEST") is { Length: > 0 } test && File.Exists(test))
         {
             // The test script names its steps in document.title; the window shows it, so a screenshot tool can wait for it.
-            core.DocumentTitleChanged += (_, _) => Title = "PZ Server Config · " + core.DocumentTitle;
+            core.DocumentTitleChanged += (_, _) => Title = "PZ Server Studio · " + core.DocumentTitle;
             core.NavigationCompleted += async (_, _) => await RunUiTestAsync(core, test);
         }
         _web.Source = new Uri(Origin + "index.html");

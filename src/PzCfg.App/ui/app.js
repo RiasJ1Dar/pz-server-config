@@ -566,15 +566,15 @@ async function showBackups() {
 function showMcp() {
   const exe = S.init.exe;
   const args = ['--mcp', '--lang', S.lang];
-  const json = JSON.stringify({ mcpServers: { 'pz-server-config': { command: exe, args } } }, null, 2);
-  const cli = `claude mcp add pz-server-config -- "${exe}" ${args.join(' ')}`;
+  const json = JSON.stringify({ mcpServers: { 'pz-server-studio': { command: exe, args } } }, null, 2);
+  const cli = `claude mcp add pz-server-studio -- "${exe}" ${args.join(' ')}`;
   const copyBtn = text => el('button', { class: 'btn sm', type: 'button', text: t('copy'), onclick: async () => { await call('copy', { text }); toast(t('copied')); } });
   $('dlgBody').replaceChildren(
     el('h3', { text: t('mcpTitle') }),
     el('p', { text: t('mcpHint', exe) }),
     el('p', {}, 'Claude Code:'), el('pre', { class: 'cmd', text: cli }), copyBtn(cli),
     el('p', {}, 'claude_desktop_config.json / .mcp.json:'), el('pre', { class: 'cmd', text: json }), copyBtn(json),
-    el('p', { class: 'muted', text: 'PZ Server Config ' + S.init.version + ' · schema ' + S.init.schemaVersion }),
+    el('p', { class: 'muted', text: 'PZ Server Studio ' + S.init.version + ' · schema ' + S.init.schemaVersion }),
     el('div', { class: 'update-row' },
       el('button', { class: 'btn sm', type: 'button', text: t('updateCheckNow'), onclick: () => checkUpdate(true) }),
       el('label', { class: 'check' },
