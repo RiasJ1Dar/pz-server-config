@@ -15,6 +15,7 @@ public sealed class MainWindow : Window
     private readonly WebView2 _web = new();
     private readonly Bridge _bridge;
     private WorldEditorProxy? _worlded;
+    private WorldEditorHost? _worldedHost;  // the host _worlded serves; the bridge replaces it when the work folder changes
 
     public MainWindow(CliOptions options)
     {
@@ -69,7 +70,11 @@ public sealed class MainWindow : Window
             if (WorldEditorProxy.Handles(path))
             {
                 if (_bridge.EditorHost is null) e.Response = core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
-                else (_worlded ??= new WorldEditorProxy(_bridge.EditorHost)).Serve(core, e);
+                else
+                {
+                    if (_worldedHost != _bridge.EditorHost) { _worldedHost = _bridge.EditorHost; _worlded = new WorldEditorProxy(_worldedHost); }
+                    _worlded!.Serve(core, e);
+                }
             }
             else if (path.StartsWith("/map/", StringComparison.Ordinal)) ServeTile(core, e);
             else if (path.StartsWith("/lots/", StringComparison.Ordinal)) ServeLots(core, e);
@@ -109,7 +114,8 @@ public sealed class MainWindow : Window
     {
         await core.ExecuteScriptAsync(await File.ReadAllTextAsync(script));
         string result = "null";
-        for (var i = 0; i < 120 && result == "null"; i++)
+        var seconds = int.TryParse(Environment.GetEnvironmentVariable("PZCFG_UITEST_SECONDS"), out var sec) && sec > 0 ? sec : 60;
+        for (var i = 0; i < seconds * 2 && result == "null"; i++)
         {
             await Task.Delay(500);
             result = await core.ExecuteScriptAsync("window.__testResult === undefined ? null : JSON.stringify(window.__testResult)");

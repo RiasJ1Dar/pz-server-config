@@ -89,6 +89,7 @@ public sealed partial class Bridge
                 ["canStart"] = editor is not null && WorldEditorApp.Entry(editor) is not null,
                 ["repo"] = WorldEditorApp.Repo,
                 ["embedded"] = embedded,
+                ["work"] = embedded ? _editorWork : null,
             },
             ["profileMods"] = ProfileModsDir,
             ["mods"] = list,
@@ -207,6 +208,39 @@ public sealed partial class Bridge
             return r.IsSuccessStatusCode;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
+    }
+
+    /// <summary>The embedded editor's work folder: the user picks it; "mods" means the folder above it.</summary>
+    private JsonNode? WorldEditorWorkPick()
+    {
+        string? chosen = null;
+        _owner.Dispatcher.Invoke(() =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Texts.App("worldWorkPick"), InitialDirectory = _editorWork ?? "" };
+            if (dlg.ShowDialog(_owner) == true) chosen = dlg.FolderName;
+        });
+        if (chosen is null) return null;
+        var (dir, known) = WorldEditorApp.NormalizeWork(chosen);
+        return new JsonObject { ["dir"] = dir, ["known"] = known };
+    }
+
+    /// <summary>Uses <c>p.dir</c> as the embedded editor's work folder: saved, and the editor restarted there.</summary>
+    private async Task<JsonObject> WorldEditorWorkSetAsync(JsonObject p)
+    {
+        var (dir, known) = WorldEditorApp.NormalizeWork(p["dir"]!.GetValue<string>());
+        if (!Directory.Exists(dir)) throw new InvalidOperationException(Texts.Error(new ValueError("world.noWork", dir)));
+        _settings.WorldEditorWork = dir;
+        _settings.Save();
+        var old = EditorHost;
+        (EditorHost, _editorWork) = EmbeddedEditor.Create(_settings);
+        if (old is not null) await old.DisposeAsync();
+        string? modsDir = null;
+        if (EditorHost is not null)
+        {
+            try { modsDir = (await EditorHost.EnsureStartedAsync()).ModsDir; }
+            catch (InvalidOperationException ex) { throw new InvalidOperationException(Texts.Error(new ValueError("world.editorFailed", ex.Message)), ex); }
+        }
+        return new JsonObject { ["dir"] = dir, ["known"] = known, ["work"] = _editorWork, ["modsDir"] = modsDir };
     }
 
     /// <summary>The user shows where the world editor is (a folder with worldeditor.py).</summary>

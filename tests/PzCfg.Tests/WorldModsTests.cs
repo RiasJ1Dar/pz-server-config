@@ -55,6 +55,33 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void AnInstalledEditorIsItsOwnWorkFolder()
+    {
+        Write(@"inst\PzWorldEditor.exe");
+        Write(@"inst\PzWorldEditor.json");
+        var dir = Path.Combine(root, "inst");
+        Assert.True(WorldEditorApp.IsEditor(dir));
+        Assert.Equal(dir, WorldEditorApp.Find(dir, null));
+        Assert.Equal(dir, WorldEditorApp.WorkDir(dir));
+        Assert.EndsWith("PzWorldEditor.exe", WorldEditorApp.Entry(dir));
+        Write(@"half\PzWorldEditor.exe");  // an exe without the installer's marker is not an installation
+        Assert.False(WorldEditorApp.IsEditor(Path.Combine(root, "half")));
+    }
+
+    [Fact]
+    public void AChosenWorkFolder()
+    {
+        // "mods" itself means the folder above it; a project in mods\ or PZ Mapping Tools makes it known
+        Write(@"w1\mods\Bunker\worlded-project.json");
+        Assert.Equal((Path.Combine(root, "w1"), true), WorldEditorApp.NormalizeWork(Path.Combine(root, @"w1\mods")));
+        Assert.Equal((Path.Combine(root, "w1"), true), WorldEditorApp.NormalizeWork(Path.Combine(root, @"w1\")));
+        Write(@"w2\tools\PZ_Mapping_Tools\bin\PZWorldEd.exe");
+        Assert.True(WorldEditorApp.NormalizeWork(Path.Combine(root, "w2")).Known);
+        Directory.CreateDirectory(Path.Combine(root, @"w3\mods\NotAProject"));
+        Assert.Equal((Path.Combine(root, "w3"), false), WorldEditorApp.NormalizeWork(Path.Combine(root, "w3")));
+    }
+
+    [Fact]
     public void BuiltModsDraftsAndOtherMods()
     {
         BuiltMod("mods", "Built", lift: true, map: "Muldraugh Moved");

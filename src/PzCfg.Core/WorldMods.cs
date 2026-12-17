@@ -17,12 +17,18 @@ public static class WorldEditorApp
     public const int Port = 48790;
     public const string Repo = "https://github.com/RiasJ1Dar/pz-world-editor";
     private const string Marker = "worldeditor.py";
+    /// <summary>An installed editor (its installer, 0.3+): PzWorldEditor.exe and this marker; that folder is its work folder.</summary>
+    private const string InstalledMarker = "PzWorldEditor.json";
+
+    /// <summary>Where the editor's installer puts it by default.</summary>
+    public static string DefaultWork => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PZWorldEditor");
 
     /// <summary>The editor folder: the one chosen in the settings, else a folder next to this app's own "apps" folder
     /// (&lt;work&gt;\apps\server-config\... → &lt;work&gt;\apps\*\worldeditor.py). Null when none is found.</summary>
     public static string? Find(string? chosen, string? appDir)
     {
         if (IsEditor(chosen)) return Path.GetFullPath(chosen!);
+
         for (var d = appDir is null ? null : new DirectoryInfo(appDir); d is not null; d = d.Parent)
         {
             if (!d.Name.Equals("apps", StringComparison.OrdinalIgnoreCase)) continue;
@@ -34,14 +40,36 @@ public static class WorldEditorApp
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        return null;
+        return IsInstalled(DefaultWork) ? DefaultWork : null;
     }
 
-    public static bool IsEditor(string? dir) => !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, Marker));
+    public static bool IsEditor(string? dir) =>
+        !string.IsNullOrWhiteSpace(dir) && (File.Exists(Path.Combine(dir, Marker)) || IsInstalled(dir));
+
+    private static bool IsInstalled(string? dir) =>
+        !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, InstalledMarker)) && File.Exists(Path.Combine(dir, "PzWorldEditor.exe"));
+
+    /// <summary>
+    /// A folder the user chose as the editor's work folder: "mods" itself means the folder above it.
+    /// <c>Known</c> when it already looks like one (a project in mods\ or PZ Mapping Tools in tools\).
+    /// </summary>
+    public static (string Dir, bool Known) NormalizeWork(string chosen)
+    {
+        var dir = Path.GetFullPath(chosen).TrimEnd('\\', '/');
+        if (Path.GetFileName(dir).Equals("mods", StringComparison.OrdinalIgnoreCase) && Directory.GetParent(dir) is { } up) dir = up.FullName;
+        var known = File.Exists(Path.Combine(dir, "tools", "PZ_Mapping_Tools", "bin", "PZWorldEd.exe"));
+        if (!known && Directory.Exists(Path.Combine(dir, "mods")))
+        {
+            try { known = Directory.EnumerateDirectories(Path.Combine(dir, "mods")).Any(m => File.Exists(Path.Combine(m, "worlded-project.json"))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        return (dir, known);
+    }
 
     /// <summary>The work folder the editor writes into: the folder above "apps", otherwise %USERPROFILE%\PZWorldEditor (as the editor decides).</summary>
     public static string WorkDir(string editorDir)
     {
+        if (IsInstalled(editorDir)) return Path.GetFullPath(editorDir);
         var parent = Directory.GetParent(Path.GetFullPath(editorDir).TrimEnd('\\', '/'));
         return parent is not null && parent.Name.Equals("apps", StringComparison.OrdinalIgnoreCase) && parent.Parent is not null
             ? parent.Parent.FullName

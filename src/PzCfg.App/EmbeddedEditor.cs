@@ -12,9 +12,9 @@ internal static class EmbeddedEditor
     /// separately installed editor when there is one, otherwise %USERPROFILE%\PZWorldEditor.
     /// </summary>
     public static string WorkDir(Settings settings) =>
-        WorldEditorApp.Find(settings.WorldEditorDir, Path.GetDirectoryName(Program.ExePath)) is { } found
-            ? WorldEditorApp.WorkDir(found)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "PZWorldEditor");
+        settings.WorldEditorWork is { Length: > 0 } chosen && Directory.Exists(chosen) ? chosen
+        : WorldEditorApp.Find(settings.WorldEditorDir, Path.GetDirectoryName(Program.ExePath)) is { } found ? WorldEditorApp.WorkDir(found)
+        : WorldEditorApp.DefaultWork;
 
     /// <summary>
     /// Development: PZCFG_WORLDED_SOURCE=&lt;world editor source folder&gt; runs worldeditor.py with its .venv.
@@ -27,7 +27,7 @@ internal static class EmbeddedEditor
             && File.Exists(Path.Combine(src, "worldeditor.py")))
         {
             var py = Path.Combine(src, ".venv", "Scripts", "python.exe");
-            var work = given ?? WorldEditorApp.WorkDir(src);
+            var work = given ?? (settings.WorldEditorWork is { Length: > 0 } c && Directory.Exists(c) ? c : WorldEditorApp.WorkDir(src));
             return (new WorldEditorHost(File.Exists(py) ? py : "python.exe", ["-I", "-X", "utf8", Path.Combine(src, "worldeditor.py")], work), work);
         }
         if (Bundled() is { } exe)

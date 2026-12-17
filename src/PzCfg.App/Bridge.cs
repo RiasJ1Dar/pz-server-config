@@ -36,10 +36,10 @@ public sealed partial class Bridge
         (EditorHost, _editorWork) = EmbeddedEditor.Create(_settings);
     }
 
-    private readonly string? _editorWork;
+    private string? _editorWork;
 
-    /// <summary>The world editor embedded in the "World" page; null when there is none.</summary>
-    public WorldEditorHost? EditorHost { get; }
+    /// <summary>The world editor embedded in the "World" page; null when there is none. Replaced when its work folder changes.</summary>
+    public WorldEditorHost? EditorHost { get; private set; }
 
     private readonly string? _startServer;
     private readonly object _gate = new();
@@ -59,6 +59,7 @@ public sealed partial class Bridge
                 "launchUpdate" => await LaunchUpdateAsync(p),
                 "updateCheck" => await UpdateCheckAsync(p),
                 "updateApply" => await UpdateApplyAsync(),
+                "worldEditorWorkSet" => await WorldEditorWorkSetAsync(p),
                 "launchServerUpdate" => await LaunchServerUpdateAsync(p, null),
                 "launchServerInstall" => await LaunchServerInstallAsync(p),
                 "worldEditorOpen" => await WorldEditorOpenAsync(p),
@@ -119,6 +120,7 @@ public sealed partial class Bridge
         "worldState" => WorldState(p["server"]!.GetValue<string>()),
         "worldInstall" => WorldInstall(p),
         "worldInstallFrom" => WorldInstallFrom(p),
+        "worldEditorWorkPick" => WorldEditorWorkPick(),
         "worldEnable" => WorldEnable(p),
         "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
@@ -909,6 +911,8 @@ public sealed class Settings
     public Dictionary<string, RestartPlan>? Restarts { get; set; }
     /// <summary>The world editor's folder (worldeditor.py); null = found next to this app's "apps" folder.</summary>
     public string? WorldEditorDir { get; set; }
+    /// <summary>The embedded world editor's work folder (PZWE_ZOMBOID_ROOT); null = found (see EmbeddedEditor.WorkDir).</summary>
+    public string? WorldEditorWork { get; set; }
     /// <summary>Look for a new version of this app at start (once a day); null = yes.</summary>
     public bool? UpdateCheck { get; set; }
     public DateTime? UpdateCheckedAt { get; set; }

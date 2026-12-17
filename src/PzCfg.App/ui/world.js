@@ -187,11 +187,29 @@ window.WorldView = (() => {
     if (s.mods.some(m => m.lift && m.inMods) && !s.liftMod.inMods)
       box.append(el('button', { class: 'btn primary sm', type: 'button', disabled: W.busy, title: t('worldLiftMissing'), onclick: addLift }, icon('puzzle'), el('span', { text: t('worldLiftAdd') })));
     box.append(el('span', { class: 'grow' }));
+    box.append(el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, title: t('worldWorkTitle', s.editor.work ?? '—'), onclick: pickWork },
+      icon('folder'), el('span', { text: t('worldWorkChange') })));
     if (s.world) box.append(
       el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: s.worldDir, onclick: copyWorld }, icon('save'), el('span', { text: t('worldCopy') })),
       el('button', { class: 'btn danger sm', type: 'button', disabled: W.busy, title: t('worldSaveIntro'), onclick: newWorld }, icon('refresh'), el('span', { text: t('worldNew') })));
     else box.append(el('span', { class: 'hint', text: t('worldNone') }));
     return box;
+  }
+
+  // The editor's work folder (its projects, mods and tools): chosen here, then the editor starts again there.
+  async function pickWork() {
+    const r = await guard(() => call('worldEditorWorkPick'));
+    if (!r) return;
+    if (!r.known && !window.confirm(t('worldWorkUnknown', r.dir))) return;
+    await setWork(r.dir);
+  }
+  async function setWork(dir) {
+    const r = await busy(() => call('worldEditorWorkSet', { dir }));
+    if (!r) return null;
+    if (W.ed) { W.ed.destroy(); W.ed = null; }
+    toast(t('worldWorkSet', r.work));
+    await load(true);
+    return r;
   }
 
   function render() {
@@ -263,6 +281,7 @@ window.WorldView = (() => {
 
   return {
     backupsSection,
+    setWork,
     show: () => guard(() => load(true)),
     serverChanged: () => { W.state = null; if (A.S.view === 'world') guard(() => load(true)); },
     texts: () => render(),
