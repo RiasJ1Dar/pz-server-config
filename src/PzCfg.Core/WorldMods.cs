@@ -196,12 +196,25 @@ public static class WorldMods
     private static int Int(Match m, string g) => int.Parse(m.Groups[g].Value, CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Where players can start in the built mod's bunkers. A bunker with a lift (BunkerLiftData.lua): its top stop
-    /// underground, a square the editor keeps clear. Any other basement (Basements.lua): the square at the top of its stairs.
+    /// Where players can start in the built mod's bunkers. The editor writes them to 42\worlded-spawns.json (api 1):
+    /// a free square in the biggest room of each basement. A mod built before that: a bunker with a lift
+    /// (BunkerLiftData.lua) gives its top stop underground, any other basement (Basements.lua) the top of its stairs.
     /// </summary>
     public static List<WorldSpawn> Spawns(string dir)
     {
         var list = new List<WorldSpawn>();
+        var file = Path.Combine(V42(dir), "worlded-spawns.json");
+        try
+        {
+            if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject j && j["api"]?.GetValue<int>() == 1 && j["spawns"] is JsonArray a)
+            {
+                foreach (var e in a.OfType<JsonObject>())
+                    if (e["x"]?.GetValue<int>() is { } x && e["y"]?.GetValue<int>() is { } y && e["z"]?.GetValue<int>() is { } z)
+                        list.Add(new WorldSpawn(x, y, z, z < 0));
+                if (list.Count > 0) return list;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException) { list.Clear(); }
         var boxes = new List<(int X1, int Y1, int X2, int Y2)>();
         var shared = Path.Combine(V42(dir), "media", "lua", "shared");
         try

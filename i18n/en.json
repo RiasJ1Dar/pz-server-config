@@ -551,7 +551,7 @@
     "worldSpawnTitle": "New characters will start in this mod's bunker: {0}",
     "worldSpawnHere": "start here",
     "worldSpawnHereTitle": "New characters on the server start in this bunker: {0}",
-    "worldSpawnInside": "{0}, {1}, floor {2} (inside, by the lift)",
+    "worldSpawnInside": "{0}, {1}, floor {2} (inside)",
     "worldSpawnEntrance": "{0}, {1} (entrance, top of the stairs)",
     "worldSpawnConfirm": "New characters on server {0} will start in \"{1}\". The current spawn regions are replaced by one; the old file goes to backups. Go on?",
     "worldSpawnDone": "New characters now start in \"{0}\" ({1} points). Old spawns: {2}"
