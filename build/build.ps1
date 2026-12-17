@@ -18,20 +18,27 @@ param(
     [string]$Thumbprint,
     [switch]$NoSign,
     [switch]$SkipTests,
-    [string]$TimestampServer = 'http://timestamp.digicert.com'
+    [string]$TimestampServer = 'http://timestamp.digicert.com',
+    # PzWorldEditor.exe built from the editor's tag named in build\worlded.json (build_exe\build.cmd in that checkout)
+    [string]$WorldEditorExe
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
 $app = Join-Path $root 'src\PzCfg.App\PzCfg.App.csproj'
 
-# The world editor that goes inside the app: the release exe pinned in build\worlded.json, checked by its SHA-256.
+# The world editor that goes inside the app: the exe pinned in build\worlded.json, checked by its SHA-256.
+# From 0.5.2 the editor has no release of its own: build it from the pinned tag and pass -WorldEditorExe once
+# (it is kept in artifacts\worlded). Older pins name a release download in "url".
 $pin = Get-Content (Join-Path $PSScriptRoot 'worlded.json') -Raw | ConvertFrom-Json
 $wed = Join-Path $root 'artifacts\worlded\PzWorldEditor.exe'
-if (-not (Test-Path $wed) -or (Get-FileHash $wed -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.sha256) {
+$hash = { param($f) (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant() }
+if (-not (Test-Path $wed) -or (& $hash $wed) -ne $pin.sha256) {
     New-Item -ItemType Directory (Split-Path $wed) -Force | Out-Null
-    Invoke-WebRequest $pin.url -OutFile $wed
-    if ((Get-FileHash $wed -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin.sha256) {
+    if ($WorldEditorExe) { Copy-Item $WorldEditorExe $wed -Force }
+    elseif ($pin.url) { Invoke-WebRequest $pin.url -OutFile $wed }
+    else { throw "Build PzWorldEditor.exe $($pin.version) from $($pin.repo) tag $($pin.tag) (build_exe\build.cmd) and pass -WorldEditorExe <path>" }
+    if ((& $hash $wed) -ne $pin.sha256) {
         Remove-Item $wed
         throw "PzWorldEditor.exe $($pin.version) does not match the SHA-256 in build\worlded.json"
     }

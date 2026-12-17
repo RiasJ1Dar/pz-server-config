@@ -120,7 +120,7 @@ claude mcp add pz-server-studio -- "C:\шлях\до\PzServerConfig.exe" --mcp -
 - `src/PzCfg.Core` — схема опцій, читання й запис `.ini` і `SandboxVars.lua`, перевірка значень, резервні копії, тексти гри й модів, регіони й точки появи (`Spawns.cs`; файли Lua виконуються в пісочниці MoonSharp без доступу до файлів і системи).
 - Підкладка карти — `media/maps/<карта>/spawnSelectImagePyramid.zip` з вашої гри (або карти-мода з `Map=`); у програму вона не входить.
 - `src/PzCfg.App` — вікно (WPF + WebView2, інтерфейс у `ui/`) і MCP-режим (`McpMode.cs`).
-- Редактор світу — окремий проєкт [pz-world-editor](https://github.com/RiasJ1Dar/pz-world-editor). Збирання бере його реліз, указаний у `build/worlded.json` (версія, адреса, SHA-256), звіряє контрольну суму й вкладає exe в програму. Як вони працюють разом (запуск з `--embedded`, обмін повідомленнями, кнопка «Поставити на сервер»), описано в його `docs/INTEGRATION.md`.
+- Редактор світу — окремий проєкт [pz-world-editor](https://github.com/RiasJ1Dar/pz-world-editor). Окремих релізів з exe у нього немає: exe виходить лише в релізах PZ Server Studio. `build/worlded.json` називає тег і коміт редактора та SHA-256 exe, зібраного з цього тегу (`build_exe\build.cmd`). `build/build.ps1 -WorldEditorExe <шлях>` звіряє контрольну суму й вкладає exe в програму. Як вони працюють разом (запуск з `--embedded`, обмін повідомленнями, кнопка «Поставити на сервер»), описано в його `docs/INTEGRATION.md`.
 - `schema/42.23.0.json` — лише факти про опції: назви, типи, межі, типові значення, групи меню. Тексти гри сюди не входять: програма читає їх з вашої копії гри під час роботи.
 - `tools/gen_schema.py` створює схему для нової версії гри. Він читає декомпільовані класи `ServerOptions` і `SandboxOptions` (декомпілюйте самі, наприклад Vineflower), таблицю меню `ServerSettingsScreen.lua` і `javap`. Декомпільований код до репозиторію не входить.
 
@@ -198,6 +198,6 @@ Downloads: `PzServerConfig.exe` (≈ 38 MB, 30 MB of it the built-in world edito
 
 Command line: `--profile <dir>`, `--server <name>`, `--lang uk|en`, `--mcp`; for a separate dedicated server `--install <server dir>` and `--steamcmd <steamcmd.exe>` (defaults for `update_workshop_mods` and `start_server` in MCP). MCP setup and build steps are in the Ukrainian section above; the commands are the same.
 
-The world editor is a separate project, [pz-world-editor](https://github.com/RiasJ1Dar/pz-world-editor). The build takes its release named in `build/worlded.json` (version, URL, SHA-256), checks the checksum and embeds the exe in the app. How the two work together (starting with `--embedded`, messages, the "Install on server" button) is described in its `docs/INTEGRATION.md`.
+The world editor is a separate project, [pz-world-editor](https://github.com/RiasJ1Dar/pz-world-editor). It has no releases with an exe of its own: the exe ships only in PZ Server Studio releases. `build/worlded.json` names the editor's tag and commit and the SHA-256 of the exe built from that tag (`build_exe\build.cmd`); `build/build.ps1 -WorldEditorExe <path>` checks the checksum and embeds the exe in the app. How the two work together (starting with `--embedded`, messages, the "Install on server" button) is described in its `docs/INTEGRATION.md`.
 
 Code under the [MIT](LICENSE) licence. This is an unofficial tool, not affiliated with The Indie Stone.
