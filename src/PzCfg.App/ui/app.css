@@ -418,6 +418,7 @@ dialog .row input[type=search] { flex: 1; }
 .hint.ok-text { color: var(--ok); }
 .bsm-list { max-height: 30vh; }
 .bsm-list .region .cnt { white-space: nowrap; }
+.bsm-lift-tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .bsm-status { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
 .bsm-status .sw { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .bsm-status.ok { color: var(--ok); }

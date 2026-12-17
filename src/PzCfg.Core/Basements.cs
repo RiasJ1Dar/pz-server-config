@@ -478,6 +478,10 @@ public sealed class BasementProject
         return o;
     }
 
+    /// <summary>The world editor moved or demolished houses in this project: the mod then has its own map, which this app
+    /// cannot write yet (its basements must go under that map, see the world editor's MERGE.md 10.1).</summary>
+    public bool ChangesMap => other.Any(e => e.Key is "moved" or "demolished" && e.Value is JsonArray { Count: > 0 });
+
     /// <summary>Takes the keys this app does not use from an older copy of the project, unless already set.</summary>
     public void KeepOtherKeys(BasementProject old)
     {
@@ -567,7 +571,8 @@ public sealed class BasementProject
     }
 }
 
-public sealed record BasementModFiles(IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> DefinitionsAdded, IReadOnlyList<BasementMsg> Warnings);
+public sealed record BasementModFiles(IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> DefinitionsAdded,
+    IReadOnlyList<BasementMsg> Warnings, IReadOnlyList<BasementLift> Lifts);
 
 public sealed record BasementModWrite(string Dir, IReadOnlyList<string> Files, string? BackupDir, IReadOnlyList<BasementMsg> Warnings);
 
@@ -633,7 +638,20 @@ public static class BasementMod
             [$"42/media/lua/shared/{p.ModId}/Basements.lua"] = string.Join("\n", lines),
             [BasementProject.FileName] = p.ToJson().ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n",
         };
-        return new BasementModFiles(files, defs.Keys.ToList(), warnings);
+        var lifts = p.Placements.Select(q => BasementLifts.For(cat, q)).OfType<BasementLift>().ToList();
+        foreach (var (k, v) in BasementLifts.Files(p.ModId, lifts)) files[k] = v;
+        return new BasementModFiles(files, defs.Keys.ToList(), warnings, lifts);
+    }
+
+    /// <summary>True when the mod folder has its own map (42/media/maps) or the project moved or demolished houses.</summary>
+    public static bool HasOwnMap(string modDir, BasementProject? p = null)
+    {
+        if (Directory.Exists(Path.Combine(modDir, "42", "media", "maps"))) return true;
+        if (p?.ChangesMap == true) return true;
+        var file = Path.Combine(modDir, BasementProject.FileName);
+        if (p is not null || !File.Exists(file)) return false;
+        try { return BasementProject.FromJson(JsonNode.Parse(File.ReadAllText(file))!).ChangesMap; }
+        catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException) { return false; }
     }
 
     /// <summary>
@@ -651,6 +669,8 @@ public static class BasementMod
             try { p.KeepOtherKeys(BasementProject.FromJson(JsonNode.Parse(File.ReadAllText(oldFile))!)); }
             catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException) { }
         }
+        // A mod with its own map (houses moved or demolished in the world editor) is saved by the world editor only.
+        if (HasOwnMap(root, p)) throw new InvalidOperationException("bsmOwnMap");
         var built = Build(cat, lots, p);
         string? backup = null;
         if (Directory.Exists(root))
@@ -678,6 +698,12 @@ public static class BasementMod
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, text, utf8);
             written.Add(path);
+        }
+        // A lift the mod no longer has (bunker removed, or the world editor's single-player lift): its files go (backed up above).
+        foreach (var rel in BasementLifts.AllPaths(p.ModId).Where(r => !built.Files.ContainsKey(r)))
+        {
+            var path = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(path)) File.Delete(path);
         }
         return new BasementModWrite(root, written, backup, built.Warnings);
     }

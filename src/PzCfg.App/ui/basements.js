@@ -269,6 +269,7 @@
       }, el('span', { class: 'sw', style: `background:${COLORS[chk?.status ?? 'none']}` }),
         el('span', { class: 'nm', title: item?.title ?? q.basement, text: item?.title ?? q.basement }),
         el('span', { class: 'cnt mono', text: `${q.x}, ${q.y}` }),
+        chk?.lift ? el('span', { class: 'bsm-lift-tag', title: t('bsmLift', liftLevels(chk.lift)), text: t('bsmLiftTag') }) : null,
         el('div', { class: 'acts' },
           actBtn('cube', t('bsmCloseup'), () => closeup(q.basement, q.x, q.y, chk)),
           actBtn('x', t('bsmRemove'), () => { p.placements.splice(i, 1); B.checks.clear(); renderAll(); recheckAll(); })),
@@ -276,7 +277,8 @@
     });
     if (p.placements.length) panel.append(ul);
 
-    const saveBtn = el('button', { class: 'btn primary sm', type: 'button', disabled: !p.placements.length, onclick: saveMod }, icon('save'), t('bsmSave'));
+    if (p.ownMap) panel.append(el('div', { class: 'banner' }, el('div', { text: t('bsmOwnMap') })));
+    const saveBtn = el('button', { class: 'btn primary sm', type: 'button', disabled: !p.placements.length || p.ownMap, onclick: saveMod }, icon('save'), t('bsmSave'));
     const row = el('div', { class: 'row' }, saveBtn);
     if (p.placements.length) row.append(el('button', { class: 'btn sm', type: 'button', onclick: recheckAll }, icon('refresh'), t('bsmRecheck')));
     panel.append(row);
@@ -287,6 +289,7 @@
       else panel.append(el('div', { class: 'banner' }, el('div', { text: t('bsmNotInMods') }),
         el('button', { class: 'btn sm', type: 'button', style: 'margin-top:6px', onclick: addToMods }, icon('puzzle'), t('bsmAddToMods'))));
     }
+    if (p.placements.some((q, i) => B.checks.get(i)?.lift)) panel.append(liftModNote(st.liftMod));
     if (p.placements.length) {
       if (st.world) panel.append(el('div', { class: 'banner' }, el('div', { text: t('bsmWorldBanner') }),
         el('button', { class: 'btn sm', type: 'button', style: 'margin-top:6px', onclick: newWorld }, icon('refresh'), t('bsmWorldNew'))));
@@ -294,6 +297,31 @@
     }
     return panel;
   }
+
+  // The lift is a separate, optional mod: say whether the server has it, and add it to Mods= when it is installed.
+  function liftModNote(m) {
+    if (!m) return null;
+    if (m.inMods) return el('p', { class: 'hint ok-text', text: t('bsmLiftModOn') });
+    const box = el('div', { class: 'banner' }, el('div', { text: t('bsmLiftModOff', m.id) }));
+    if (m.installed) box.append(el('button', { class: 'btn sm', type: 'button', style: 'margin-top:6px', onclick: addLiftMod }, icon('puzzle'), t('bsmLiftModAdd')));
+    else box.append(el('div', { class: 'hint', style: 'margin-top:6px', text: t('bsmLiftModGet') }));
+    return box;
+  }
+
+  async function addLiftMod() {
+    const r = await guard(() => call('bsmAddToMods', { server: S.server, modId: B.state.liftMod.id }));
+    if (!r) return;
+    if (!r.ok) { toast(r.error || r.notes.join('; '), true); return; }
+    if (r.backup) toast(t('bsmAddedToMods', r.backup));
+    await window.App.reloadServer();
+    if (window.ModsView) window.ModsView.reload();
+    B.stale = true;
+    await load(true);
+    renderAll();
+  }
+
+  // "−4" or "−13, −14, −15": the levels the bunker lift stops at.
+  const liftLevels = zs => zs.map(z => String(z).replace('-', '−')).join(', ');
 
   function candidatePanel() {
     const c = B.cand, item = B.byName.get(c.name), r = c.result;
@@ -305,6 +333,7 @@
       if (r.problems.length) panel.append(el('ul', { class: 'bsm-msgs err' }, r.problems.map(m => el('li', { text: m }))));
       if (r.warnings.length) panel.append(el('ul', { class: 'bsm-msgs warn' }, r.warnings.map(m => el('li', { text: m }))));
       if (r.footprint) panel.append(el('p', { class: 'hint', text: t('bsmFootprint', r.footprint.w, r.footprint.h, r.footprint.levels ?? '?') }));
+      if (r.lift) panel.append(el('p', { class: 'hint bsm-lift', text: t('bsmLift', liftLevels(r.lift)) }));
     }
     panel.append(el('div', { class: 'row wrap' },
       el('button', { class: 'btn primary sm', type: 'button', disabled: !r || r.status === 'block', onclick: addCandidate }, icon('plus'), t('bsmAdd')),

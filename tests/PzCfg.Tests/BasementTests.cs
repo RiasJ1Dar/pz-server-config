@@ -153,6 +153,29 @@ public sealed class BasementTests : IDisposable
         Assert.Equal("keep", File.ReadAllText(Path.Combine(mods, "Taken", "x.txt")));
     }
 
+    [Theory]
+    [InlineData("moved", false)]
+    [InlineData("demolished", false)]
+    [InlineData(null, true)]
+    public void AModWithItsOwnMapIsLeftToTheWorldEditor(string? key, bool mapsDir)
+    {
+        // Houses moved or demolished there give the mod its own map; rewriting Basements.lua without it loses the basements.
+        var cat = BasementCatalog.Create(_dir, BasementCatalog.Parse(Lua, null));
+        var mods = Path.Combine(_dir, "mods");
+        var dir = Path.Combine(mods, "Own");
+        Directory.CreateDirectory(Path.Combine(dir, "42"));
+        if (mapsDir) Directory.CreateDirectory(Path.Combine(dir, "42", "media", "maps", "Own"));
+        var extra = key is null ? "" : $", \"{key}\": [ {{ \"bbox\": [1, 2, 3, 4] }} ]";
+        var json = $$"""{ "mod_id": "Own", "name": "Own", "map": "Muldraugh, KY", "placements": []{{extra}} }""";
+        File.WriteAllText(Path.Combine(dir, BasementProject.FileName), json);
+        Assert.True(BasementMod.HasOwnMap(dir));
+        var p = new BasementProject { ModId = "Own", Name = "Own", Placements = [new("lot_basement_house_07_B", 200, 200, 0, "N")] };
+        var ex = Assert.Throws<InvalidOperationException>(() => BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups")));
+        Assert.Equal("bsmOwnMap", ex.Message);
+        Assert.Equal(json, File.ReadAllText(Path.Combine(dir, BasementProject.FileName)));
+        Assert.False(BasementMod.HasOwnMap(Path.Combine(mods, "None")));
+    }
+
     [Fact]
     public void SavingKeepsTheWorldEditorsOwnProjectKeysAndFiles()
     {
@@ -164,15 +187,18 @@ public sealed class BasementTests : IDisposable
         File.WriteAllText(Path.Combine(dir, BasementProject.FileName), """
             { "mod_id": "Moved", "name": "Moved", "map": "Muldraugh, KY",
               "placements": [ { "basement": "lot_basement_house_07_B", "x": 100, "y": 100, "z": 0, "stairDir": "N", "access": null } ],
-              "moved": [ { "from": [10, 20], "to": [30, 40] } ] }
+              "moved": [], "view": { "zoom": 3, "to": [30, 40] } }
             """);
         // The window sends only the fields it shows: a new project with another placement.
         var p = new BasementProject { ModId = "Moved", Name = "Moved", Placements = [new("lot_basement_house_07_B", 200, 200, 0, "N")] };
-        BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups"));
+        var w = BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups"));
         var saved = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, BasementProject.FileName)))!;
-        Assert.Equal(30, saved["moved"]![0]!["to"]![0]!.GetValue<int>());
+        Assert.Equal(30, saved["view"]!["to"]![0]!.GetValue<int>());
+        Assert.Empty(saved["moved"]!.AsArray());
         Assert.Equal(200, saved["placements"]![0]!["x"]!.GetValue<int>());
-        Assert.Equal("-- lift", File.ReadAllText(Path.Combine(dir, "42", "media", "lua", "client", "Moved", "BunkerLift.lua")));
+        // The world editor's single-player lift goes (no placement here has a lift); it stays in the backup.
+        Assert.False(File.Exists(Path.Combine(dir, "42", "media", "lua", "client", "Moved", "BunkerLift.lua")));
+        Assert.Equal("-- lift", File.ReadAllText(Path.Combine(w.BackupDir!, "42", "media", "lua", "client", "Moved", "BunkerLift.lua")));
         Assert.Equal(saved.ToJsonString(), BasementProject.Open(dir).ToJson().ToJsonString());
     }
 
@@ -253,5 +279,61 @@ public sealed class BasementTests : IDisposable
             Assert.Equal(want, built.Files[path]);
         }
         Assert.Contains(BasementProject.FileName, built.Files.Keys);
+    }
+
+    [Fact]
+    public void LiftStopsMatchTheWorldEditorOnTheGame()
+    {
+        var game = Game();
+        if (game is null) Assert.Skip("the game is not installed");
+        var cat = BasementCatalog.Load(game)!;
+        var cases = Golden("basement-lifts.json").AsArray();
+        Assert.True(cases.Count >= 9);
+        foreach (var c in cases)
+        {
+            var name = c!["basement"]!.GetValue<string>();
+            var lift = BasementLifts.For(cat, new BasementPlacement(name, c["x"]!.GetValue<int>(), c["y"]!.GetValue<int>(), c["z"]!.GetValue<int>()));
+            if (c["lift"] is not JsonObject w)
+            {
+                Assert.True(lift is null, name);
+                continue;
+            }
+            Assert.NotNull(lift);
+            int G(JsonNode n, string k) => n[k]!.GetValue<int>();
+            Assert.Equal((G(w, "x1"), G(w, "y1"), G(w, "x2"), G(w, "y2"), G(w, "zmin"), G(w, "zmax")), (lift.X1, lift.Y1, lift.X2, lift.Y2, lift.ZMin, lift.ZMax));
+            var s = w["surface"]!;
+            Assert.Equal(new BasementLiftStop(G(s, "x"), G(s, "y"), G(s, "z")), lift.Surface);
+            Assert.Equal(w["floors"]!.AsArray().Select(f => new BasementLiftStop(G(f!, "x"), G(f!, "y"), G(f!, "z"))), lift.Floors);
+        }
+    }
+
+    [Fact]
+    public void ABunkerGetsItsLiftStopsAndLosesThemWhenRemoved()
+    {
+        var game = Game();
+        if (game is null) Assert.Skip("the game is not installed");
+        var cat = BasementCatalog.Load(game)!;
+        var mods = Path.Combine(_dir, "mods");
+        var p = new BasementProject { ModId = "Lifted", Name = "Lifted", Placements = [new("lot_basement_coldwar_bunker_01", 5997, 5414)] };
+        var built = BasementMod.Build(cat, null, p);
+        var lift = Assert.Single(built.Lifts);
+        Assert.Equal([new BasementLiftStop(5997, 5414, -4)], lift.Floors);
+        var data = built.Files["42/media/lua/shared/Lifted/BunkerLiftData.lua"];
+        Assert.Contains("key = \"Lifted:0\"", data);
+        Assert.Contains("surface = { x = 5997, y = 5413, z = 0 }, floors = { { x = 5997, y = 5414, z = -4 } }", data);
+        Assert.Contains("table.insert(BunkerLift.lifts, ", data); // read by the separate Bunker Lift mod
+        // Only the stops: the lift code is the Bunker Lift mod, and the basement mod does not require it.
+        Assert.DoesNotContain(built.Files.Keys, k => k.Contains("/client/") || k.Contains("/server/") || k.EndsWith("Core.lua"));
+        Assert.DoesNotContain("require", built.Files["42/mod.info"]);
+
+        var data0 = Path.Combine(mods, "Lifted", "42", "media", "lua", "shared", "Lifted", "BunkerLiftData.lua");
+        BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups"));
+        Assert.True(File.Exists(data0));
+        // A one-level house basement has no lift: saving the project without the bunker removes the lift.
+        p.Placements = [new("lot_basement_house_07_B", 6082, 5345)];
+        Assert.Empty(BasementMod.Build(cat, null, p).Lifts);
+        var w = BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups"));
+        Assert.All(BasementLifts.AllPaths("Lifted"), rel => Assert.False(File.Exists(Path.Combine(mods, "Lifted", rel))));
+        Assert.True(File.Exists(Path.Combine(w.BackupDir!, "42", "media", "lua", "shared", "Lifted", "BunkerLiftData.lua")));
     }
 }

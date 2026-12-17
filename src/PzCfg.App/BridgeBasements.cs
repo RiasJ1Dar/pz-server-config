@@ -54,13 +54,22 @@ public sealed partial class Bridge
         }
         res["items"] = items;
         var mods = ServerMods.ParseList(cfg.Ini.Get("Mods"));
-        res["projects"] = new JsonArray(BasementProject.List(ModsDir).Select(p => (JsonNode)ProjectNode(p, mods)).ToArray());
+        res["projects"] = new JsonArray(BasementProject.List(ModsDir).Select(p => (JsonNode)ProjectNode(p, mods, ModsDir)).ToArray());
+        // The optional Bunker Lift mod that turns the stops of deep bunkers into a lift.
+        res["liftMod"] = new JsonObject
+        {
+            ["id"] = BasementLifts.ModId,
+            ["installed"] = ServerMods.Find(_ws.AllMods(), BasementLifts.ModId) is not null,
+            ["inMods"] = mods.Contains(BasementLifts.ModId),
+        };
         return res;
     }
 
-    private static JsonObject ProjectNode(BasementProject p, IReadOnlyList<string> mods) => new()
+    private static JsonObject ProjectNode(BasementProject p, IReadOnlyList<string> mods, string modsDir) => new()
     {
         ["modId"] = p.ModId,
+        // Houses moved or demolished in the world editor: the mod has its own map, saved there only.
+        ["ownMap"] = BasementMod.HasOwnMap(Path.Combine(modsDir, p.ModId)),
         ["name"] = p.Name,
         ["inMods"] = mods.Contains(p.ModId),
         ["placements"] = new JsonArray(p.Placements.Select(q => (JsonNode)new JsonObject
@@ -79,6 +88,7 @@ public sealed partial class Bridge
         var cat = BasementCat();
         var r = BasementCheck.Check(cat, _ws.LotsFor(cfg), p["name"]!.GetValue<string>(), p["x"]!.GetValue<int>(), p["y"]!.GetValue<int>(),
             Placements(p["placements"]));
+        var lift = BasementLifts.For(cat, new BasementPlacement(p["name"]!.GetValue<string>(), p["x"]!.GetValue<int>(), p["y"]!.GetValue<int>()));
         return new JsonObject
         {
             ["status"] = r.Status,
@@ -87,6 +97,8 @@ public sealed partial class Bridge
             ["footprint"] = new JsonObject { ["x"] = r.Footprint.X, ["y"] = r.Footprint.Y, ["w"] = r.Footprint.W, ["h"] = r.Footprint.H, ["levels"] = r.Footprint.Levels },
             ["stairs"] = new JsonArray(r.Stairs.Select(s => (JsonNode)new JsonArray(s[0], s[1])).ToArray()),
             ["entry"] = new JsonArray(r.Entry[0], r.Entry[1]),
+            // The bunker lift the mod will add: the levels it stops at below the surface.
+            ["lift"] = lift is null ? null : new JsonArray(lift.Floors.Select(f => (JsonNode)f.Z).ToArray()),
         };
     }
 
@@ -111,7 +123,7 @@ public sealed partial class Bridge
             ["dir"] = w.Dir,
             ["backup"] = w.BackupDir,
             ["warnings"] = new JsonArray(w.Warnings.Select(m => (JsonNode)Msg(m)).ToArray()),
-            ["project"] = ProjectNode(proj, mods),
+            ["project"] = ProjectNode(proj, mods, ModsDir),
         };
     }
 
