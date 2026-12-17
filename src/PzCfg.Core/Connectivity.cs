@@ -41,6 +41,15 @@ public static class Connectivity
             .Select(a => a.Address.ToString())
             .Distinct().ToList();
 
+    /// <summary>The IPv4 default gateways of the working network connections (usually the home router).</summary>
+    public static List<IPAddress> Gateways() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().GatewayAddresses)
+            .Select(g => g.Address)
+            .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !a.Equals(IPAddress.Any))
+            .Distinct().ToList();
+
     public static bool Listening(int port) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == port);
 
@@ -132,10 +141,17 @@ public static class Connectivity
         {
             udp.Client.ReceiveTimeout = (int)wait.TotalMilliseconds;
             var target = new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900);
+            // To everyone (multicast) and to each default gateway directly: a firewall or antivirus often drops the answers
+            // to a multicast question for ordinary programs, but lets through the answer to a question sent to the router itself.
+            var targets = Gateways().Select(g => new IPEndPoint(g, 1900)).Prepend(target).ToList();
             foreach (var st in new[] { "urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:2" })
             {
                 var msg = Encoding.ASCII.GetBytes($"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: {st}\r\n\r\n");
-                await udp.SendAsync(msg, msg.Length, target);
+                foreach (var to in targets)
+                {
+                    try { await udp.SendAsync(msg, msg.Length, to); }
+                    catch (SocketException) { }  // one unreachable gateway must not stop the others
+                }
             }
             var until = DateTime.UtcNow + wait;
             while (DateTime.UtcNow < until)
