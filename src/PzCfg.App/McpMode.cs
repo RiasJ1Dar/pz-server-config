@@ -30,6 +30,8 @@ public static class McpMode
                     "Edits Project Zomboid (Build 42) server settings: <profile>\\Server\\<name>.ini and <name>_SandboxVars.lua. " +
                     "Values are checked like the game checks them, and every save makes a backup first. " +
                     "Changes take effect on the next server start. Use list_servers first, then find options with get_options. " +
+                    "Single-player saves: list_servers also lists them with an id \"save:<mode>/<name>\"; pass it as server to get_options, get_option, list_sections, set_options, " +
+                    "list_backups and restore_backup to edit that world's options (map_sand.bin; refused while the game is open; they apply when the save is next loaded). " +
                     "Spawn regions and spawn points (<name>_spawnregions.lua, <name>_spawnpoints.lua): get_spawns, set_spawn_regions, set_spawn_points. " +
                     "Coordinates are world squares (x, y) and floor z, the same numbers the game shows on its map. " +
                     "Mods: list_mods shows installed mods, the server's Mods= list and the mods the player enabled in the game; " +
@@ -106,8 +108,14 @@ public sealed class PzTools(McpContext ctx)
 
     private string Lang(string? lang) => lang is not null && AppTexts.Languages.Contains(lang) ? lang : ctx.Lang;
 
-    private ServerConfig Open(string? server)
+    /// <summary>A server, or (for the settings tools) a single-player save given as "save:&lt;mode&gt;/&lt;name&gt;" from list_servers.</summary>
+    private ServerConfig Open(string? server, bool save = false)
     {
+        if (SaveGames.IsId(server))
+        {
+            if (!save) throw new McpException("This tool works on servers only; a single-player save has only its world (sandbox) options.");
+            return ctx.Workspace.Open(server!) is { } c ? c : throw new McpException($"No save '{server}'");
+        }
         server ??= ctx.DefaultServer ?? ctx.Workspace.Servers().FirstOrDefault()
             ?? throw new McpException($"No servers in {ctx.Workspace.ProfileDir}\\Server");
         if (!ctx.Workspace.Servers().Contains(server, StringComparer.OrdinalIgnoreCase))
@@ -130,7 +138,7 @@ public sealed class PzTools(McpContext ctx)
     }
 
     [McpServerTool(Name = "list_servers", ReadOnly = true, Idempotent = true)]
-    [Description("Lists the servers in the game profile (Server\\*.ini), the profile and game folders, and the bundled settings schema version.")]
+    [Description("Lists the servers in the game profile (Server\\*.ini), the single-player saves (Saves\\<mode>\\<name>; pass a save's id where a tool takes a server to edit its world options in map_sand.bin, with the game closed), the profile and game folders, and the bundled settings schema version.")]
     public string ListServers()
     {
         lock (ctx.Gate)
@@ -140,6 +148,7 @@ public sealed class PzTools(McpContext ctx)
             {
                 profile = ws.ProfileDir,
                 servers = ws.Servers(),
+                saves = SaveGames.List(ws.ProfileDir).Select(g => new { id = g.Id, mode = g.Mode, name = g.Name, lastPlayed = g.LastPlayed.ToString("yyyy-MM-dd HH:mm"), mods = g.Mods }),
                 gameDir = ws.GameDir,
                 schemaVersion = ws.Schema.GameVersion,
                 note = "Changes take effect on the next server start. The server rewrites these files when it starts.",
@@ -161,9 +170,10 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            var cfg = Open(server);
+            var cfg = Open(server, true);
             var cat = ctx.Workspace.CatalogFor(cfg, Lang(lang));
             IEnumerable<OptionView> v = cat.Views(cfg);
+            if (cfg.Save is not null) v = v.Where(o => o.Kind == "sandbox");
             if (kind is not null) v = v.Where(o => o.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase));
             if (section is not null) v = v.Where(o => o.Section.Equals(section, StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrWhiteSpace(query))
@@ -208,7 +218,7 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            var cfg = Open(server);
+            var cfg = Open(server, true);
             var def = Resolve(key, kind, cfg);
             return Json(ctx.Workspace.CatalogFor(cfg, Lang(lang)).View(def, cfg));
         }
@@ -222,9 +232,9 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            var cfg = Open(server);
+            var cfg = Open(server, true);
             var cat = ctx.Workspace.CatalogFor(cfg, Lang(lang));
-            return Json(cat.Sections(cat.Views(cfg)));
+            return Json(cat.Sections(cat.Views(cfg).Where(v => cfg.Save is null || v.Kind == "sandbox").ToList()));
         }
     }
 
@@ -237,7 +247,7 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            var cfg = Open(server);
+            var cfg = Open(server, true);
             var texts = AppTexts.Load(Lang(lang));
             var list = new List<OptionChange>();
             var errors = new List<object>();
@@ -261,7 +271,7 @@ public sealed class PzTools(McpContext ctx)
                 written = r.Written,
                 backup = r.BackupDir,
                 errors = r.Errors.Select(e => new { key = e.Key, kind = e.Kind.ToString().ToLowerInvariant(), error = texts.Error(e.Error) }),
-                note = r.Ok ? "Takes effect on the next server start." : "Nothing was written.",
+                note = !r.Ok ? "Nothing was written." : cfg.Save is not null ? "Takes effect the next time the save is loaded." : "Takes effect on the next server start.",
             });
         }
     }
@@ -272,7 +282,7 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            return Json(Backups.List(Open(server)).Select(b => new { b.Id, time = b.Time.ToString("yyyy-MM-dd HH:mm:ss"), b.Reason, b.Files }));
+            return Json(Backups.List(Open(server, true)).Select(b => new { b.Id, time = b.Time.ToString("yyyy-MM-dd HH:mm:ss"), b.Reason, b.Files }));
         }
     }
 
@@ -284,7 +294,7 @@ public sealed class PzTools(McpContext ctx)
     {
         lock (ctx.Gate)
         {
-            var before = Backups.Restore(Open(server), id);
+            var before = Backups.Restore(Open(server, true), id);
             return Json(new { ok = true, previousStateBackup = before });
         }
     }

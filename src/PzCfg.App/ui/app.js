@@ -25,7 +25,11 @@ const S = {
   server: null, data: null, byId: new Map(), section: null,
   pending: new Map(), errors: new Map(), query: '', changedOnly: false,
   view: 'settings', spawnDirty: false, modsDirty: false,
+  // What is edited: a server (its .ini and SandboxVars.lua) or a single-player save (its map_sand.bin).
+  target: localStorage.getItem('target') === 'save' ? 'save' : 'server', servers: [], saves: [],
 };
+// Pages that only a server has.
+const SERVER_VIEWS = ['map', 'world', 'mods', 'players', 'launch', 'console'];
 const $ = id => document.getElementById(id);
 
 function t(key, ...args) {
@@ -78,6 +82,7 @@ function applyTexts() {
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   $('search').placeholder = t('search');
   paintMode();
+  paintTarget();
   document.title = t('title');
   for (const [id, key] of [['openFolder', 'profileOpen'], ['zoomIn', 'zoomIn'], ['zoomOut', 'zoomOut'], ['zoomFit', 'fit']]) {
     $(id).title = t(key);
@@ -103,7 +108,8 @@ async function start() {
   lang.replaceChildren(...r.langs.map(l => el('option', { value: l, title: l === 'uk' ? 'Українська' : 'English', text: l === 'uk' ? 'UA' : 'EN' })));
   lang.value = r.lang;
   applyTexts();
-  setProfile(r.profile, r.servers, r.server);
+  if (r.server && r.server.startsWith('save:')) S.target = 'save';
+  setProfile(r.profile, r.servers, r.server, r.saves);
 }
 
 // ---------- theme & views ----------
@@ -125,7 +131,7 @@ function cycleTheme() {
 }
 const VIEWS = { settings: 'tabSettings', map: 'tabMap', world: 'tabWorld', mods: 'tabMods', players: 'tabPlayers', launch: 'tabLaunch', console: 'tabConsole' };
 function showView(v) {
-  S.view = v in VIEWS ? v : 'settings';
+  S.view = v in VIEWS && !(S.target === 'save' && SERVER_VIEWS.includes(v)) ? v : 'settings';
   localStorage.setItem('view', S.view);
   for (const [name, tab] of Object.entries(VIEWS)) {
     $('view-' + name).hidden = S.view !== name;
@@ -140,21 +146,58 @@ function showView(v) {
   if (window.ConsoleView) { if (S.view === 'console') window.ConsoleView.show(); else window.ConsoleView.hide(); }
 }
 
-function setProfile(profile, servers, preferred) {
+function setProfile(profile, servers, preferred, saves) {
   $('profile').textContent = profile;
   $('profile').title = profile;
+  S.servers = servers;
+  S.saves = saves ?? [];
+  return fillTargets(preferred);
+}
+
+// The list next to the switch: the profile's servers, or its single-player saves (most recently played first).
+function fillTargets(preferred) {
+  paintTarget();
   const sel = $('server');
-  sel.replaceChildren(...servers.map(s => el('option', { value: s, text: s })));
-  if (!servers.length) {
+  const save = S.target === 'save';
+  const items = save
+    ? S.saves.map(g => ({ value: g.id, text: `${g.name} — ${g.mode}`, title: t('saveLastPlayed', g.lastPlayed) }))
+    : S.servers.map(s => ({ value: s, text: s }));
+  sel.replaceChildren(...items.map(i => el('option', { value: i.value, text: i.text, title: i.title ?? null })));
+  if (!items.length) {
     S.server = null; S.data = null; S.byId.clear();
     renderBanners();
     renderNav();
-    $('main').replaceChildren(el('div', { class: 'empty', text: t('noServers') }));
+    $('main').replaceChildren(el('div', { class: 'empty', text: t(save ? 'noSaves' : 'noServers') }));
     return;
   }
-  const pick = servers.includes(preferred) ? preferred : (servers.includes('servertest') ? 'servertest' : servers[0]);
+  const values = items.map(i => i.value);
+  const pick = values.includes(preferred) ? preferred : save ? values[0] : (values.includes('servertest') ? 'servertest' : values[0]);
   sel.value = pick;
   return load(pick);
+}
+
+function paintTarget() {
+  if (!S.texts) return;
+  for (const b of $('targetSeg').querySelectorAll('button')) {
+    const on = b.dataset.target === S.target;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.title = t(b.dataset.target === 'save' ? 'targetSaveHint' : 'targetServerHint');
+  }
+  const label = $('serverLabel');
+  label.dataset.t = S.target === 'save' ? 'saveLabel' : 'server';
+  label.textContent = t(label.dataset.t);
+  for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save';
+  if (S.target === 'save' && SERVER_VIEWS.includes(S.view)) showView('settings');
+}
+
+async function setTarget(target) {
+  if (target === S.target || !confirmLeave()) return;
+  S.target = target;
+  localStorage.setItem('target', target);
+  // The saves change while the game is played: ask for them again.
+  if (target === 'save') S.saves = (await guard(() => call('saves'))) ?? S.saves;
+  await guard(() => fillTargets(null));
 }
 
 async function load(server, keepPending = false) {
@@ -181,12 +224,21 @@ function applyState(data, keepPending = false) {
 }
 
 // ---------- banners ----------
+// In a single-player save the world's options live in map_sand.bin, not SandboxVars.lua.
+const sandKey = k => (S.data?.save ? k + 'Save' : k);
+
 function renderBanners() {
   const b = $('banners');
   b.replaceChildren();
   const d = S.data;
   if (!d) return;
   if (!d.gameFound) b.append(el('div', { class: 'banner', text: t('gameNotFound') }));
+  if (d.save) {
+    if (d.save.gameRunning) b.append(el('div', { class: 'banner err', text: t('saveGameRunning') }));
+    if (d.files.sandboxError) b.append(el('div', { class: 'banner err', text: d.files.sandboxError }));
+    b.append(el('div', { class: 'banner info', text: t('saveHint', d.save.name, d.save.mode, d.save.lastPlayed) + ' ' + t('saveStartHint') }));
+    return;
+  }
   if (d.files.sandboxError) b.append(el('div', { class: 'banner err', text: t('sandboxBroken', d.files.sandboxError) }));
   else if (!d.files.sandboxExists) b.append(el('div', { class: 'banner', text: t('sandboxMissing') }));
   b.append(el('div', { class: 'banner info', text: t('hostHint') }));
@@ -221,7 +273,7 @@ function renderNav() {
   let lastKind = null;
   for (const s of S.data.sections) {
     if (s.kind !== lastKind) {
-      nav.append(el('h3', { text: t(s.kind === 'server' ? 'serverFile' : s.kind === 'mods' ? 'modsFile' : 'sandboxFile') }));
+      nav.append(el('h3', { text: t(s.kind === 'server' ? 'serverFile' : sandKey(s.kind === 'mods' ? 'modsFile' : 'sandboxFile')) }));
       lastKind = s.kind;
     }
     const count = S.changedOnly ? S.data.options.filter(o => o.section === s.id && differsFromDefault(o)).length : s.count;
@@ -255,7 +307,7 @@ function renderMain() {
   } else {
     list = S.data.options.filter(o => o.section === S.section);
     const sec = S.data.sections.find(s => s.id === S.section);
-    title = el('h2', {}, sec?.name ?? '', el('span', { class: 'sub', text: (sec?.mod ? t('fromMod', sec.mod) + ' · ' : '') + t(sec?.kind === 'server' ? 'serverFile' : 'sandboxFile') }));
+    title = el('h2', {}, sec?.name ?? '', el('span', { class: 'sub', text: (sec?.mod ? t('fromMod', sec.mod) + ' · ' : '') + t(sec?.kind === 'server' ? 'serverFile' : sandKey('sandboxFile')) }));
   }
   if (S.changedOnly) list = list.filter(differsFromDefault);
   main.append(title);
@@ -423,7 +475,7 @@ async function saveOptions() {
     for (const e of r.errors) S.errors.set(e.id, e.message);
     renderMain();
     updateSave();
-    toast(t('saveFailed', r.errors.length), true);
+    toast(r.message || t('saveFailed', r.errors.length), true);
   }
 }
 
@@ -514,6 +566,10 @@ $('modeSeg').addEventListener('click', e => {
   paintMode();
   if (S.data) renderMain();
 });
+$('targetSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-target]');
+  if (b) setTarget(b.dataset.target);
+});
 $('server').addEventListener('change', e => {
   if (!confirmLeave()) { e.target.value = S.server; return; }
   guard(() => load(e.target.value));
@@ -529,7 +585,7 @@ $('lang').addEventListener('change', async e => {
 $('pickProfile').addEventListener('click', async () => {
   if (!confirmLeave()) return;
   const r = await guard(() => call('pickProfile'));
-  if (r && !r.cancelled) await guard(() => setProfile(r.profile, r.servers, null));
+  if (r && !r.cancelled) await guard(() => setProfile(r.profile, r.servers, null, r.saves));
 });
 $('openFolder').addEventListener('click', () => guard(() => call('openFolder', { server: S.server })));
 $('backupsBtn').addEventListener('click', showBackups);

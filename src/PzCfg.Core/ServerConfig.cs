@@ -22,23 +22,33 @@ public sealed class ServerConfig
     /// <summary>Why SandboxVars.lua could not be read (the game would stop on it too), or null.</summary>
     public string? SandboxError { get; private set; }
 
-    public string ServerDir => Path.Combine(ProfileDir, "Server");
-    public string IniPath => Path.Combine(ServerDir, Name + ".ini");
-    public string SandboxPath => Path.Combine(ServerDir, Name + "_SandboxVars.lua");
-    public string BackupRoot => Path.Combine(ProfileDir, "pzcfg-backups", Name);
+    /// <summary>A single-player save instead of a server: only its sandbox options (map_sand.bin) are edited.</summary>
+    public SaveGame? Save { get; }
+    /// <summary>The save's map_sand.bin, read (null for a server, or when it cannot be read: see <see cref="SandboxError"/>).</summary>
+    public SandboxBin? SandBin { get; private set; }
 
-    /// <summary>Files of a server that a backup keeps.</summary>
-    public IEnumerable<string> ServerFiles => new[]
-    {
-        IniPath, SandboxPath,
-        Path.Combine(ServerDir, Name + "_spawnregions.lua"),
-        Path.Combine(ServerDir, Name + "_spawnpoints.lua"),
-    };
+    public string ServerDir => Save?.Dir ?? Path.Combine(ProfileDir, "Server");
+    public string IniPath => Path.Combine(ServerDir, Save is null ? Name + ".ini" : "(no server.ini)");
+    public string SandboxPath => Save?.SandPath ?? Path.Combine(ServerDir, Name + "_SandboxVars.lua");
+    public string BackupRoot => Save is null
+        ? Path.Combine(ProfileDir, "pzcfg-backups", Name)
+        : Path.Combine(ProfileDir, "pzcfg-backups", "_saves", Save.Mode, Save.Name);
 
-    private ServerConfig(string profileDir, string name)
+    /// <summary>Files of a server (or a save) that a backup keeps.</summary>
+    public IEnumerable<string> ServerFiles => Save is not null
+        ? [Save.SandPath]
+        : new[]
+        {
+            IniPath, SandboxPath,
+            Path.Combine(ServerDir, Name + "_spawnregions.lua"),
+            Path.Combine(ServerDir, Name + "_spawnpoints.lua"),
+        };
+
+    private ServerConfig(string profileDir, string name, SaveGame? save = null)
     {
         ProfileDir = profileDir;
         Name = name;
+        Save = save;
         Ini = IniDocument.Parse("");
         Reload();
     }
@@ -61,15 +71,27 @@ public sealed class ServerConfig
 
     public static ServerConfig Open(string profileDir, string name)
     {
+        if (SaveGames.IsId(name))
+            return new ServerConfig(profileDir, name, SaveGames.Open(profileDir, name) ?? throw new ArgumentException($"No such save: {name}"));
         if (!IsValidServerName(name)) throw new ArgumentException($"Bad server name: {name}");
         return new ServerConfig(profileDir, name);
     }
 
     public void Reload()
     {
-        Ini = File.Exists(IniPath) ? IniDocument.Load(IniPath) : IniDocument.Parse("");
         Sandbox = null;
         SandboxError = null;
+        if (Save is not null)
+        {
+            // A save has no .ini; its mods.txt stands in for Mods= and Map= so the mods' own options show up.
+            var (mods, maps) = SaveGames.ReadMods(Save.ModsPath);
+            Ini = IniDocument.Parse("Mods=" + string.Join(';', mods) + "\nMap=" + string.Join(';', maps) + "\n");
+            SandBin = null;
+            try { SandBin = SandboxBin.Load(SandboxPath); }
+            catch (Exception ex) when (ex is FormatException or IOException) { SandboxError = ex.Message; }
+            return;
+        }
+        Ini = File.Exists(IniPath) ? IniDocument.Load(IniPath) : IniDocument.Parse("");
         if (File.Exists(SandboxPath))
         {
             try
@@ -83,17 +105,18 @@ public sealed class ServerConfig
         }
     }
 
-    public bool IniExists => File.Exists(IniPath);
+    public bool IniExists => Save is null && File.Exists(IniPath);
     public bool SandboxExists => File.Exists(SandboxPath);
 
     /// <summary>The value in the file (file form), or null when the key is not there.</summary>
     public string? GetFileValue(OptionDef def) => def.Kind == OptionKind.Server
-        ? Ini.Get(def.Key)
-        : Sandbox?.Get(def.Key);
+        ? (Save is null ? Ini.Get(def.Key) : null)
+        : Save is null ? Sandbox?.Get(def.Key) : SandBin?.Get(def.Key);
 
     /// <summary>Checks all changes; when every one is valid, backs up and writes the files.</summary>
     public SaveResult Apply(Schema schema, IEnumerable<OptionChange> changes, IEnumerable<KeyValuePair<string, string>>? rawIni = null)
     {
+        if (Save is not null) return ApplySave(schema, changes);
         var list = changes.ToList();
         var errors = new List<ChangeError>();
         var ini = IniDocument.FromBytes(Ini.ToBytes());
@@ -156,6 +179,56 @@ public sealed class ServerConfig
         return new SaveResult(true, [], backup, (iniChanged ? 1 : 0) + (luaChanged ? 1 : 0));
     }
 
+    /// <summary>
+    /// A save: the changes go into map_sand.bin, which the game reads when the save is loaded. Refused while the game
+    /// has this profile open (it rewrites the file on every save).
+    /// </summary>
+    private SaveResult ApplySave(Schema schema, IEnumerable<OptionChange> changes)
+    {
+        var errors = new List<ChangeError>();
+        if (SandBin is null)
+            return new SaveResult(false, [new ChangeError(OptionKind.Sandbox, "", new ValueError("err.sandboxBroken", SandboxError ?? ""))], null, 0);
+        var bin = SandboxBin.Parse(SandBin.ToBytes());
+        var changed = false;
+        foreach (var c in changes)
+        {
+            var def = schema.Find(c.Kind, c.Key);
+            if (def is null || def.Kind != OptionKind.Sandbox)
+            {
+                errors.Add(new ChangeError(c.Kind, c.Key, new ValueError(def is null ? "err.unknown" : "save.serverOption")));
+                continue;
+            }
+            if (Values.Validate(def, c.Value, out var norm) is { } err)
+            {
+                errors.Add(new ChangeError(c.Kind, c.Key, err));
+                continue;
+            }
+            var value = BinValue(def, norm);
+            if (bin.Get(def.Key) == value) continue;
+            bin.Set(def.Key, value);
+            changed = true;
+        }
+        if (errors.Count > 0) return new SaveResult(false, errors, null, 0);
+        if (!changed) return new SaveResult(true, [], null, 0);
+        if (SaveGames.GameRunning(ProfileDir).Count > 0)
+            return new SaveResult(false, [new ChangeError(OptionKind.Sandbox, "", new ValueError("save.gameRunning"))], null, 0);
+        var backup = Backups.Create(this, "save");
+        WriteAtomic(SandboxPath, bin.ToBytes());
+        Reload();
+        return new SaveResult(true, [], backup, 1);
+    }
+
+    /// <summary>An option's value the way the game writes it in map_sand.bin (Java's String.valueOf): doubles keep a decimal point.</summary>
+    public static string BinValue(OptionDef def, string norm)
+    {
+        if (def.Type == OptionType.Double && double.TryParse(norm, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+        {
+            var s = d.ToString("R", CultureInfo.InvariantCulture);
+            return s.Contains('.') || s.Contains('E') ? s : s + ".0";
+        }
+        return norm;
+    }
+
     /// <summary>Writes through a temporary file so a crash never leaves half a file.</summary>
     public static void WriteAtomic(string path, byte[] bytes)
     {
@@ -212,10 +285,12 @@ public static class Backups
         var dir = Path.Combine(cfg.BackupRoot, id);
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException(id);
         // Every file of a backup came from the server's Server folder and goes back there.
+        var known = cfg.ServerFiles.ToDictionary(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase);
         var files = Directory.GetFiles(dir)
-            .Where(f => Path.GetExtension(f) is ".ini" or ".lua")
-            .Select(f => (From: f, To: Path.Combine(cfg.ServerDir, Path.GetFileName(f))))
+            .Where(f => cfg.Save is null ? Path.GetExtension(f) is ".ini" or ".lua" : known.ContainsKey(Path.GetFileName(f)))
+            .Select(f => (From: f, To: known.GetValueOrDefault(Path.GetFileName(f)) ?? Path.Combine(cfg.ServerDir, Path.GetFileName(f))))
             .ToList();
+        if (cfg.Save is not null && SaveGames.GameRunning(cfg.ProfileDir).Count > 0) throw new InvalidOperationException("save.gameRunning");
         var before = Create(cfg, "before-restore", files.Select(f => f.To));
         foreach (var (from, to) in files)
             ServerConfig.WriteAtomic(to, File.ReadAllBytes(from));

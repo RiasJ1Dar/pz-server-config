@@ -61,8 +61,12 @@
   <div class="shell">
     <header class="top">
       <h1 class="title" data-t="title"></h1>
+      <div class="seg target-seg" id="targetSeg" role="radiogroup">
+        <button type="button" role="radio" data-target="server" data-t="targetServer"></button>
+        <button type="button" role="radio" data-target="save" data-t="targetSave"></button>
+      </div>
       <label class="field">
-        <span class="muted" data-t="server"></span>
+        <span class="muted" id="serverLabel" data-t="server"></span>
         <select id="server"></select>
       </label>
       <div class="profile">

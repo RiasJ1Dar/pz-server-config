@@ -75,6 +75,7 @@ public sealed partial class Bridge
         "pickProfile" => PickProfile(),
         "openFolder" => OpenFolder(p["server"]?.GetValue<string>()),
         "load" => Load(p["server"]!.GetValue<string>()),
+        "saves" => SavesNode(),
         "validate" => Validate(p),
         "save" => Save(p),
         "backups" => ListBackups(p["server"]!.GetValue<string>()),
@@ -116,6 +117,7 @@ public sealed partial class Bridge
         ["profile"] = _ws.ProfileDir,
         ["defaultProfile"] = GameLocator.DefaultProfileDir,
         ["servers"] = ToNode(_ws.Servers()),
+        ["saves"] = SavesNode(),
         ["server"] = _startServer,
         ["gameDir"] = _ws.GameDir,
         ["schemaVersion"] = _ws.Schema.GameVersion,
@@ -147,8 +149,20 @@ public sealed partial class Bridge
         _settings.Profile = dir;
         _settings.Server = null;
         _settings.Save();
-        return new JsonObject { ["profile"] = dir, ["servers"] = ToNode(_ws.Servers()) };
+        return new JsonObject { ["profile"] = dir, ["servers"] = ToNode(_ws.Servers()), ["saves"] = SavesNode() };
     }
+
+    /// <summary>The profile's single-player saves for the switch "Server / Single player", the most recently played first.</summary>
+    private JsonArray SavesNode() => new(SaveGames.List(_ws.ProfileDir).Select(g => (JsonNode)new JsonObject
+    {
+        ["id"] = g.Id,
+        ["mode"] = g.Mode,
+        ["name"] = g.Name,
+        ["lastPlayed"] = g.LastPlayed.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+    }).ToArray());
+
+    private string SaveText(string? message) =>
+        message is not null && message.StartsWith("save.", StringComparison.Ordinal) ? Texts.Error(new ValueError(message)) : message ?? "";
 
     private JsonObject PickProfile()
     {
@@ -182,6 +196,11 @@ public sealed partial class Bridge
 
     private JsonNode? OpenFolder(string? server)
     {
+        if (SaveGames.IsId(server) && SaveGames.Open(_ws.ProfileDir, server!) is { } save)
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{save.SandPath}\"") { UseShellExecute = true });
+            return null;
+        }
         var dir = Path.Combine(_ws.ProfileDir, "Server");
         if (!Directory.Exists(dir)) dir = _ws.ProfileDir;
         if (server is not null && ServerConfig.IsValidServerName(server) && File.Exists(Path.Combine(dir, server + ".ini")))
@@ -202,6 +221,8 @@ public sealed partial class Bridge
         }
         var cat = _ws.CatalogFor(cfg, _lang);
         var views = cat.Views(cfg);
+        // A single-player save has only the world's (sandbox) options.
+        if (cfg.Save is not null) views = views.Where(v => v.Kind == "sandbox").ToList();
         return new JsonObject
         {
             ["server"] = server,
@@ -213,7 +234,17 @@ public sealed partial class Bridge
                 ["sandbox"] = cfg.SandboxPath,
                 ["iniExists"] = cfg.IniExists,
                 ["sandboxExists"] = cfg.SandboxExists,
-                ["sandboxError"] = cfg.SandboxError,
+                ["sandboxError"] = cfg.SandboxError is null ? null : SaveText(cfg.SandboxError),
+            },
+            ["save"] = cfg.Save is not { } g ? null : new JsonObject
+            {
+                ["mode"] = g.Mode,
+                ["name"] = g.Name,
+                ["dir"] = g.Dir,
+                ["lastPlayed"] = g.LastPlayed.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                ["mods"] = new JsonArray(g.Mods.Select(m => (JsonNode)m).ToArray()),
+                ["preset"] = cfg.SandBin?.Preset,
+                ["gameRunning"] = SaveGames.GameRunning(_ws.ProfileDir).Count > 0,
             },
             ["gameFound"] = cat.Game.HasGame,
         };
@@ -248,6 +279,8 @@ public sealed partial class Bridge
                 ["message"] = Texts.Error(e.Error),
             }).ToArray()),
         };
+        // An error about the whole file (the game is open, map_sand.bin unreadable), not one option.
+        if (r.Errors.FirstOrDefault(e => e.Key.Length == 0) is { } whole) res["message"] = Texts.Error(whole.Error);
         if (r.Ok) res["state"] = Load(server);
         return res;
     }
@@ -258,7 +291,9 @@ public sealed partial class Bridge
     private JsonObject Restore(string server, string id)
     {
         var cfg = _ws.Open(server);
-        var before = Backups.Restore(cfg, id);
+        string before;
+        try { before = Backups.Restore(cfg, id); }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(SaveText(ex.Message), ex); }
         return new JsonObject { ["before"] = before, ["state"] = Load(server) };
     }
 
