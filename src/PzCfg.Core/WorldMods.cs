@@ -125,8 +125,12 @@ public sealed record WorldMod(
 
 public sealed record WorldModInstall(string Dir, string? Backup);
 
-/// <summary>Where a player can start in a world mod's bunker: inside (a lift stop underground) or at its entrance.</summary>
-public sealed record WorldSpawn(int X, int Y, int Z, bool Inside);
+/// <summary>
+/// Where a player can start in a world mod's bunker: inside (a lift stop underground) or at its entrance.
+/// Guess: not from the editor's worlded-spawns.json (a mod built before editor 0.5.1) but read off its lift or stairs,
+/// a square that may hold the lift or the stairs themselves.
+/// </summary>
+public sealed record WorldSpawn(int X, int Y, int Z, bool Inside, bool Guess = false);
 
 /// <summary>World mods: listing them, comparing two copies and copying one into the server's profile.</summary>
 public static class WorldMods
@@ -226,7 +230,7 @@ public static class WorldMods
             foreach (var f in Directory.EnumerateFiles(shared, "BunkerLiftData.lua", SearchOption.AllDirectories))
                 foreach (Match lift in LiftEntry.Matches(File.ReadAllText(f)))
                 {
-                    var top = LiftFloor.Matches(lift.Groups["floors"].Value).Select(m => new WorldSpawn(Int(m, "x"), Int(m, "y"), Int(m, "z"), true))
+                    var top = LiftFloor.Matches(lift.Groups["floors"].Value).Select(m => new WorldSpawn(Int(m, "x"), Int(m, "y"), Int(m, "z"), true, true))
                         .Where(s => s.Z < 0).MaxBy(s => s.Z);
                     if (top is null) continue;
                     list.Add(top);
@@ -236,7 +240,7 @@ public static class WorldMods
                 foreach (Match m in Entrance.Matches(File.ReadAllText(lua)))
                 {
                     int x = Int(m, "x"), y = Int(m, "y");
-                    if (!boxes.Any(b => x >= b.X1 - 2 && x <= b.X2 + 2 && y >= b.Y1 - 2 && y <= b.Y2 + 2)) list.Add(new WorldSpawn(x, y, 0, false));
+                    if (!boxes.Any(b => x >= b.X1 - 2 && x <= b.X2 + 2 && y >= b.Y1 - 2 && y <= b.Y2 + 2)) list.Add(new WorldSpawn(x, y, 0, false, true));
                 }
         }
         catch (IOException) { }

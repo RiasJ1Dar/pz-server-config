@@ -152,7 +152,8 @@ window.WorldView = (() => {
 
   // New characters start in this mod's bunkers: the server's spawn regions become one region with its points.
   async function spawnHere(m) {
-    if (!window.confirm(t('worldSpawnConfirm', A.S.server, m.name))) return;
+    const old = m.spawns.some(p => p.guess) ? '\n\n' + t('worldSpawnGuess') : '';
+    if (!window.confirm(t('worldSpawnConfirm', A.S.server, m.name) + old)) return;
     const r = await busy(() => call('worldSpawnSet', { server: A.S.server, mod: m.id }));
     if (!r) return;
     toast(t('worldSpawnDone', r.name, r.count, r.backup ?? '—'));
@@ -194,6 +195,7 @@ window.WorldView = (() => {
       else if (!m.inMods) chip.append(' ', el('button', { class: 'btn sm', type: 'button', disabled: W.busy, title: t('worldInstalledOff'), onclick: () => enable(m) }, el('span', { text: t('worldEnable') })));
       if (m.inEditor) chip.append(el('button', { class: 'btn icon ghost sm', type: 'button', title: t('worldEdit'), onclick: () => frame().goto({ mod: m.id }) }, icon('map')));
       if (m.spawns.length && m.spawnHere) chip.append(' ', el('span', { class: 'ok-text', title: t('worldSpawnHereTitle', spawnText(m)), text: t('worldSpawnHere') }));
+      if (m.spawns.some(p => p.guess) && m.inMods) chip.append(' ', el('span', { class: 'warn-text', title: t('worldSpawnGuess'), text: '⚠ ' + t('worldSpawnOld') }));
       else if (m.spawns.length && m.inMods) chip.append(' ', el('button', { class: 'btn ghost sm', type: 'button', disabled: W.busy, title: t('worldSpawnTitle', spawnText(m)), onclick: () => spawnHere(m) }, icon('pin'), el('span', { text: t('worldSpawnSet') })));
       box.append(chip);
     }

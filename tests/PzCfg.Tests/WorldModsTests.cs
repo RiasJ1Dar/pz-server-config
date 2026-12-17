@@ -79,7 +79,7 @@ public class WorldModsTests : IDisposable
                 { x=10600, y=9309, stairDir="N", choices={"h"} },
             }
             """);
-        Assert.Equal([new WorldSpawn(8175, 12399, -13, true), new WorldSpawn(10600, 9309, 0, false)], WorldMods.Spawns(Path.Combine(root, "m")));
+        Assert.Equal([new WorldSpawn(8175, 12399, -13, true, true), new WorldSpawn(10600, 9309, 0, false, true)], WorldMods.Spawns(Path.Combine(root, "m")));
         Assert.Empty(WorldMods.Spawns(Path.Combine(root, "none")));
         // The editor's own points win: a free square in the biggest room
         Write(@"m\42\worlded-spawns.json", """{"api": 1, "spawns": [{"index": 0, "basement": "b", "entry": {"x": 8175, "y": 12399, "z": 0}, "x": 8190, "y": 12380, "z": -13, "room": "hall", "free": true}, {"index": 1, "basement": "h", "x": 10601, "y": 9312, "z": -1, "free": false}]}""");

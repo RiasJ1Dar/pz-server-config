@@ -99,7 +99,7 @@ public sealed partial class Bridge
                 // The copy on the server is the one the editor built last.
                 ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Fingerprint(s.Dir) == WorldMods.Fingerprint(d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
-                ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside }).ToArray()),
+                ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside, ["guess"] = x.Guess }).ToArray()),
                 // Players start there: the server's only spawn region is this mod's points.
                 ["spawnHere"] = spawns.Count > 0 && regions is [{ Inline: true } only]
                     && only.Professions.SelectMany(p => p.Points).ToHashSet().SetEquals(spawns.Select(x => new SpawnPoint(x.X, x.Y, x.Z))),

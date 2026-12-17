@@ -602,7 +602,9 @@
     "connectAgain": "Check again",
     "connectDone": "Done, checked again.",
     "connectSteamOnly": "Steam only",
-    "connectProviderNat": "Friends outside can't connect to this PC directly. The router was found, but it has turned port forwarding off itself (UPnP error {1}): most likely your provider keeps you behind its own NAT and the router has no public address of its own. The address {0} belongs to the provider, not to you, so neither UPnP nor forwarding ports by hand in the router will help. For friends to connect, ask your provider for a public (\"white\") IP address. Players on your home network can use the address below."
+    "connectProviderNat": "Friends outside can't connect to this PC directly. The router was found, but it has turned port forwarding off itself (UPnP error {1}): most likely your provider keeps you behind its own NAT and the router has no public address of its own. The address {0} belongs to the provider, not to you, so neither UPnP nor forwarding ports by hand in the router will help. For friends to connect, ask your provider for a public (\"white\") IP address. Players on your home network can use the address below.",
+    "worldSpawnOld": "old build",
+    "worldSpawnGuess": "This mod was built by the world editor before 0.5.1: it has no spawn points, so the app takes the lift stop or the top of the stairs. The lift or the stairs may stand there and the character can get stuck. Rebuild the mod in the world editor (the World tab) for a point on free floor in the bunker."
   },
   "err": {
     "boolean": "Must be true or false",
