@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace PzCfg.Core;
 
@@ -124,6 +125,9 @@ public sealed record WorldMod(
 
 public sealed record WorldModInstall(string Dir, string? Backup);
 
+/// <summary>Where a player can start in a world mod's bunker: inside (a lift stop underground) or at its entrance.</summary>
+public sealed record WorldSpawn(int X, int Y, int Z, bool Inside);
+
 /// <summary>World mods: listing them, comparing two copies and copying one into the server's profile.</summary>
 public static class WorldMods
 {
@@ -182,6 +186,46 @@ public static class WorldMods
         int basements = json?["placements"] is JsonArray a ? a.Count
             : lua is null ? 0 : File.ReadAllText(lua).Split("stairDir=").Length - 1;
         return new WorldMod(id, name, Path.GetFullPath(dir), built, stale, maps, HasLift(dir), basements);
+    }
+
+    private static readonly Regex LiftEntry = new(@"\{\s*key\s*=.*?floors\s*=\s*\{(?<floors>.*?)\}\s*\}\s*\)", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+    private static readonly Regex LiftBox = new(@"x1\s*=\s*(?<x1>-?\d+)\s*,\s*y1\s*=\s*(?<y1>-?\d+)\s*,\s*x2\s*=\s*(?<x2>-?\d+)\s*,\s*y2\s*=\s*(?<y2>-?\d+)", RegexOptions.CultureInvariant);
+    private static readonly Regex LiftFloor = new(@"\{\s*z\s*=\s*(?<z>-?\d+)\s*,\s*x\s*=\s*(?<x>-?\d+)\s*,\s*y\s*=\s*(?<y>-?\d+)\s*\}", RegexOptions.CultureInvariant);
+    private static readonly Regex Entrance = new(@"\{\s*x\s*=\s*(?<x>-?\d+)\s*,\s*y\s*=\s*(?<y>-?\d+)\s*,\s*stairDir", RegexOptions.CultureInvariant);
+
+    private static int Int(Match m, string g) => int.Parse(m.Groups[g].Value, CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Where players can start in the built mod's bunkers. A bunker with a lift (BunkerLiftData.lua): its top stop
+    /// underground, a square the editor keeps clear. Any other basement (Basements.lua): the square at the top of its stairs.
+    /// </summary>
+    public static List<WorldSpawn> Spawns(string dir)
+    {
+        var list = new List<WorldSpawn>();
+        var boxes = new List<(int X1, int Y1, int X2, int Y2)>();
+        var shared = Path.Combine(V42(dir), "media", "lua", "shared");
+        try
+        {
+            if (!Directory.Exists(shared)) return list;
+            foreach (var f in Directory.EnumerateFiles(shared, "BunkerLiftData.lua", SearchOption.AllDirectories))
+                foreach (Match lift in LiftEntry.Matches(File.ReadAllText(f)))
+                {
+                    var top = LiftFloor.Matches(lift.Groups["floors"].Value).Select(m => new WorldSpawn(Int(m, "x"), Int(m, "y"), Int(m, "z"), true))
+                        .Where(s => s.Z < 0).MaxBy(s => s.Z);
+                    if (top is null) continue;
+                    list.Add(top);
+                    if (LiftBox.Match(lift.Value) is { Success: true } b) boxes.Add((Int(b, "x1"), Int(b, "y1"), Int(b, "x2"), Int(b, "y2")));
+                }
+            if (BasementsLua(dir) is { } lua)
+                foreach (Match m in Entrance.Matches(File.ReadAllText(lua)))
+                {
+                    int x = Int(m, "x"), y = Int(m, "y");
+                    if (!boxes.Any(b => x >= b.X1 - 2 && x <= b.X2 + 2 && y >= b.Y1 - 2 && y <= b.Y2 + 2)) list.Add(new WorldSpawn(x, y, 0, false));
+                }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return list;
     }
 
     /// <summary>The world mods in a mods folder (projects of the world editor, built or not).</summary>

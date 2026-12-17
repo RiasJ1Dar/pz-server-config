@@ -69,6 +69,21 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void SpawnsInsideBunkersWithALiftElseAtTheEntrance()
+    {
+        Write(@"m\42\media\lua\shared\M\BunkerLiftData.lua",
+            """if not BunkerLift.added["M:0"] then table.insert(BunkerLift.lifts, { key = "M:0", name = "b", x1 = 8153, y1 = 12340, x2 = 8332, y2 = 12449, zmin = -17, zmax = 0, surface = { x = 8174, y = 12399, z = 0 }, floors = { { z = -13, x = 8175, y = 12399 }, { z = -14, x = 8179, y = 12399 } } }) end""");
+        Write(@"m\42\media\lua\shared\M\Basements.lua", """
+            local spawnLocations = {
+                { x=8175, y=12399, stairDir="W", choices={"b"} },
+                { x=10600, y=9309, stairDir="N", choices={"h"} },
+            }
+            """);
+        Assert.Equal([new WorldSpawn(8175, 12399, -13, true), new WorldSpawn(10600, 9309, 0, false)], WorldMods.Spawns(Path.Combine(root, "m")));
+        Assert.Empty(WorldMods.Spawns(Path.Combine(root, "none")));
+    }
+
+    [Fact]
     public void AChosenWorkFolder()
     {
         // "mods" itself means the folder above it; a project in mods\ or PZ Mapping Tools makes it known

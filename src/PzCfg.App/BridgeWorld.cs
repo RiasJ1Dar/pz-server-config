@@ -55,6 +55,7 @@ public sealed partial class Bridge
         var items = ServerMods.ParseList(cfg.Ini.Get("WorkshopItems"), false);
         var src = WorldMods.List(srcDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         var dst = WorldMods.List(ProfileModsDir).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+        var regions = SpawnRegionsOf(cfg);
         var list = new JsonArray();
         foreach (var id in src.Keys.Union(dst.Keys, StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
         {
@@ -62,6 +63,7 @@ public sealed partial class Bridge
             dst.TryGetValue(id, out var d);
             var m = s ?? d!;
             var linked = s is not null && d is not null && WorldMods.SameFolder(s.Dir, d.Dir);
+            var spawns = WorldMods.Spawns((d ?? s!).Dir);
             list.Add(new JsonObject
             {
                 ["id"] = m.Id,
@@ -77,6 +79,10 @@ public sealed partial class Bridge
                 // The copy on the server is the one the editor built last.
                 ["upToDate"] = d is not null && (s is null || linked || (s.Built && WorldMods.Fingerprint(s.Dir) == WorldMods.Fingerprint(d.Dir))),
                 ["inMods"] = mods.Contains(m.Id),
+                ["spawns"] = new JsonArray(spawns.Select(x => (JsonNode)new JsonObject { ["x"] = x.X, ["y"] = x.Y, ["z"] = x.Z, ["inside"] = x.Inside }).ToArray()),
+                // Players start there: the server's only spawn region is this mod's points.
+                ["spawnHere"] = spawns.Count > 0 && regions is [{ Inline: true } only]
+                    && only.Professions.SelectMany(p => p.Points).ToHashSet().SetEquals(spawns.Select(x => new SpawnPoint(x.X, x.Y, x.Z))),
             });
         }
         return new JsonObject
@@ -103,6 +109,31 @@ public sealed partial class Bridge
                 ["inMods"] = mods.Contains(BunkerLift.ModId) && items.Contains(BunkerLift.WorkshopId),
             },
         };
+    }
+
+    private static List<SpawnRegion> SpawnRegionsOf(ServerConfig cfg)
+    {
+        try { var f = Spawns.RegionsPath(cfg); return File.Exists(f) ? Spawns.ReadRegions(File.ReadAllText(f)) : []; }
+        catch (Exception ex) when (ex is IOException or FormatException or MoonSharp.Interpreter.InterpreterException) { return []; }
+    }
+
+    /// <summary>
+    /// Players start in this world mod's bunkers: one spawn region named after the mod, its points for "unemployed"
+    /// (every profession falls back to it), like a challenge. The old regions file goes to a backup first.
+    /// </summary>
+    private JsonObject WorldSpawnSet(JsonObject p)
+    {
+        var cfg = _ws.Open(p["server"]!.GetValue<string>());
+        var id = p["mod"]!.GetValue<string>();
+        var dir = new[] { ProfileModsDir, EditorModsDir() }.Where(x => x is not null).Select(x => Path.Combine(x!, id))
+            .FirstOrDefault(x => WorldMods.Read(x) is not null) ?? throw new InvalidOperationException(Texts.Error(new ValueError("world.notWorldMod")));
+        var mod = WorldMods.Read(dir)!;
+        var points = WorldMods.Spawns(dir).Select(x => new SpawnPoint(x.X, x.Y, x.Z)).ToList();
+        if (points.Count == 0) throw new InvalidOperationException(Texts.Error(new ValueError("world.noSpawn")));
+        var region = new SpawnRegion { Name = mod.Name, Inline = true, Professions = [new SpawnProfession { Name = Spawns.Unemployed, Points = points }] };
+        var r = Spawns.Save(cfg, [region]);
+        if (!r.Ok) throw new InvalidOperationException(string.Join("; ", r.Errors.Select(e => e.Code)));
+        return new JsonObject { ["ok"] = true, ["backup"] = r.BackupDir, ["count"] = points.Count, ["name"] = mod.Name };
     }
 
     /// <summary>Adds mods to Mods= (their maps go to Map=); with lift, also the Bunker Lift and its Workshop item.</summary>

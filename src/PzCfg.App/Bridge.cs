@@ -121,6 +121,7 @@ public sealed partial class Bridge
         "worldInstall" => WorldInstall(p),
         "worldInstallFrom" => WorldInstallFrom(p),
         "worldEditorWorkPick" => WorldEditorWorkPick(),
+        "worldSpawnSet" => WorldSpawnSet(p),
         "worldEnable" => WorldEnable(p),
         "worldAddLift" => WorldAddLift(p["server"]!.GetValue<string>()),
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
