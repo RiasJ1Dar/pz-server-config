@@ -442,3 +442,12 @@ dialog .row input[type=search] { flex: 1; }
 .bsm-placing { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
 .bsm-catalog .seg { align-self: flex-start; }
 .bsm-catalog .seg button { white-space: nowrap; }
+.launch-ver { margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.slog { display: flex; flex-direction: column; gap: 4px; max-height: 480px; overflow: auto; }
+.slog-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 4px 6px; border-radius: 6px; border-left: 3px solid transparent; }
+.slog-line pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.slog-line.error, .slog-line.severe { border-left-color: var(--err); background: rgba(248, 113, 113, .07); }
+.slog-line.warn { border-left-color: var(--warn); }
+.slog-lv { font: 600 11px/1.4 ui-monospace, Consolas, monospace; min-width: 44px; }
+.slog-line.error .slog-lv, .slog-line.severe .slog-lv { color: var(--err); }
+.slog-line.warn .slog-lv { color: var(--warn); }

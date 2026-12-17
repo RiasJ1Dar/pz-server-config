@@ -10,7 +10,8 @@ public sealed record LaunchOptions(
     string? SteamCmd,
     bool UpdateMods = true,
     bool Steam = true,
-    int MemoryGb = 8);
+    int MemoryGb = 8,
+    bool UpdateServer = true);
 
 /// <summary>One Workshop item after a steamcmd run.</summary>
 public sealed record WorkshopItemResult(string Id, bool Ok, string? Message);
@@ -263,15 +264,18 @@ public static class DedicatedServer
         var sb = new System.Text.StringBuilder();
         sb.Append("@echo off").Append(nl).Append("chcp 65001 >nul").Append(nl);
         sb.Append("rem PZ Server Config: start of the dedicated server \"").Append(server).Append('"').Append(nl);
-        if (o.UpdateMods)
+        // The server itself is updated only where steamcmd installed it: Steam keeps a Steam library's copy current.
+        var updateServer = o.UpdateServer && !ServerInstall.Manifest(o.InstallDir, ServerAppId).SteamLibrary;
+        if (o.UpdateMods || updateServer)
         {
-            sb.Append("echo Updating Workshop mods...").Append(nl);
-            sb.Append(Quote(appExe)).Append(" --update-mods --profile ").Append(Quote(profile))
+            sb.Append(updateServer ? "echo Updating the server and its Workshop mods..." : "echo Updating Workshop mods...").Append(nl);
+            sb.Append(Quote(appExe)).Append(o.UpdateMods ? " --update-mods" : "").Append(updateServer ? " --update-server" : "")
+              .Append(" --profile ").Append(Quote(profile))
               .Append(" --server ").Append(Quote(server)).Append(" --install ").Append(Quote(o.InstallDir));
             if (o.SteamCmd is not null) sb.Append(" --steamcmd ").Append(Quote(o.SteamCmd));
             if (!o.Steam) sb.Append(" --nosteam");
             sb.Append(nl);
-            sb.Append("if errorlevel 1 echo Some mods were not updated; see the log above or in the app.").Append(nl);
+            sb.Append("if errorlevel 1 echo Something was not updated; see the log above or in the app.").Append(nl);
         }
         sb.Append("cd /d ").Append(Quote(o.InstallDir)).Append(nl);
         sb.Append(Quote(java)).Append(' ').Append(string.Join(' ', JavaArgs(profile, server, o.Steam, o.MemoryGb).Select(Quote))).Append(nl);

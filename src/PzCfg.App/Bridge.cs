@@ -51,6 +51,8 @@ public sealed partial class Bridge
             var result = method switch
             {
                 "launchUpdate" => await LaunchUpdateAsync(p),
+                "launchServerUpdate" => await LaunchServerUpdateAsync(p, null),
+                "launchServerInstall" => await LaunchServerInstallAsync(p),
                 "downloadSteamCmd" => await DownloadSteamCmdAsync(),
                 "rcon" => await RconStateAsync(p),
                 "rconAction" => await RconActionAsync(p),
@@ -92,6 +94,8 @@ public sealed partial class Bridge
         "players" => PlayersApi.State(_ws.Open(p["server"]!.GetValue<string>())),
         "playersAction" => PlayersAction(p),
         "rconEnable" => RconEnable(p["server"]!.GetValue<string>()),
+        "serverLog" => ServerLogTail(p),
+        "openLog" => OpenLog(),
         "bsmState" => BasementState(p["server"]!.GetValue<string>()),
         "bsmCheck" => BasementCheckAt(p),
         "bsmSave" => BasementSave(p),
@@ -159,6 +163,20 @@ public sealed partial class Bridge
         });
         if (chosen is null) return new JsonObject { ["profile"] = _ws.ProfileDir, ["servers"] = ToNode(_ws.Servers()), ["cancelled"] = true };
         return SetProfile(chosen);
+    }
+
+    /// <summary>The end of &lt;profile&gt;\server-console.txt: all entries, errors, or problems that point at a mod.</summary>
+    private JsonNode? ServerLogTail(JsonObject p)
+    {
+        var filter = (p["filter"]?.GetValue<string>()) switch { "errors" => LogFilter.Errors, "mods" => LogFilter.Mods, _ => LogFilter.All };
+        return ToNode(ServerLog.Tail(_ws.ProfileDir, Math.Clamp(p["max"]?.GetValue<int>() ?? 300, 10, 2000), filter));
+    }
+
+    private JsonNode? OpenLog()
+    {
+        var path = ServerLog.PathOf(_ws.ProfileDir);
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        return null;
     }
 
     private JsonNode? OpenFolder(string? server)
@@ -418,6 +436,9 @@ public sealed partial class Bridge
             ["steamCmd"] = o.SteamCmd,
             ["steamCmdDir"] = DedicatedServer.DefaultSteamCmdDir,
             ["updateMods"] = o.UpdateMods,
+            ["updateServer"] = o.UpdateServer,
+            ["game"] = ToNode(ServerInstall.Game(_ws.GameDir)),
+            ["serverInfo"] = ToNode(ServerInstall.Server(o.InstallDir)),
             ["steam"] = o.Steam,
             ["memoryGb"] = o.MemoryGb,
             ["memoryDefault"] = DedicatedServer.DefaultMemoryGb(),
@@ -436,6 +457,7 @@ public sealed partial class Bridge
         if (p.ContainsKey("install")) _settings.ServerInstall = p["install"]?.GetValue<string>() is { Length: > 0 } s ? s : null;
         if (p.ContainsKey("steamCmd")) _settings.SteamCmd = p["steamCmd"]?.GetValue<string>() is { Length: > 0 } c ? c : null;
         if (p["updateMods"] is { } u) _settings.UpdateMods = u.GetValue<bool>();
+        if (p["updateServer"] is { } us) _settings.UpdateServer = us.GetValue<bool>();
         if (p["steam"] is { } st) _settings.SteamMode = st.GetValue<bool>();
         if (p.ContainsKey("memoryGb")) _settings.MemoryGb = p["memoryGb"]?.GetValue<int>();
         _settings.Save();
@@ -506,6 +528,69 @@ public sealed partial class Bridge
                 };
                 res["state"] = LaunchState(server);
                 return res;
+            }
+        }
+        finally
+        {
+            lock (_gate) _updating = false;
+        }
+    }
+
+    /// <summary>Installs the server into a folder the user picks (empty, new, or one steamcmd installed before), then uses it.</summary>
+    private async Task<JsonNode?> LaunchServerInstallAsync(JsonObject p)
+    {
+        string? chosen = null;
+        _owner.Dispatcher.Invoke(() =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Texts.App("launchInstallPick") };
+            if (dlg.ShowDialog(_owner) == true) chosen = dlg.FolderName;
+        });
+        if (chosen is null) return null;
+        if (!ServerInstall.CanInstallInto(chosen))
+        {
+            // A folder with other files: install into a new folder inside it.
+            chosen = Path.Combine(chosen, "PZServer");
+            if (!ServerInstall.CanInstallInto(chosen)) throw new InvalidOperationException(Texts.Error(new ValueError("server.folderBusy")));
+        }
+        if (ServerInstall.Manifest(chosen, DedicatedServer.ServerAppId).SteamLibrary)
+            throw new InvalidOperationException(Texts.Error(new ValueError("server.steamLibrary")));
+        return await LaunchServerUpdateAsync(p, chosen);
+    }
+
+    /// <summary>Installs or updates the dedicated server with steamcmd on the game's branch; log lines go to the page.</summary>
+    private async Task<JsonNode?> LaunchServerUpdateAsync(JsonObject p, string? installInto)
+    {
+        var server = p["server"]!.GetValue<string>();
+        LaunchOptions o;
+        string? gameDir;
+        lock (_gate)
+        {
+            if (_updating) throw new InvalidOperationException(Texts.App("launchBusy"));
+            o = Launcher.Options(_settings);
+            gameDir = _ws.GameDir;
+            _updating = true;
+        }
+        var dir = installInto ?? o.InstallDir;
+        try
+        {
+            if (string.IsNullOrEmpty(dir)) throw new InvalidOperationException(Texts.App("launchNotInstall"));
+            void Log(string line) => Push?.Invoke(new JsonObject { ["event"] = "launchLog", ["text"] = line }.ToJsonString(Catalog.Json));
+            var r = await Task.Run(() => Launcher.UpdateServerAsync(gameDir, dir, o.SteamCmd, Log));
+            lock (_gate)
+            {
+                if (r.Ok && installInto is not null)
+                {
+                    _settings.ServerInstall = installInto;
+                    _settings.Save();
+                    _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
+                }
+                return new JsonObject
+                {
+                    ["ok"] = r.Ok,
+                    ["error"] = r.Error is null ? null : Texts.Error(new ValueError(r.Error, r.Detail ?? "")),
+                    ["version"] = r.Version,
+                    ["state"] = LaunchState(server),
+                };
             }
         }
         finally
@@ -616,6 +701,7 @@ public sealed class Settings
     public string? ServerInstall { get; set; }
     public string? SteamCmd { get; set; }
     public bool? UpdateMods { get; set; }
+    public bool? UpdateServer { get; set; }
     public bool? SteamMode { get; set; }
     public int? MemoryGb { get; set; }
 

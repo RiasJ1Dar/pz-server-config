@@ -34,7 +34,8 @@ public static class McpMode
                     "Coordinates are world squares (x, y) and floor z, the same numbers the game shows on its map. " +
                     "Mods: list_mods shows installed mods, the server's Mods= list and the mods the player enabled in the game; " +
                     "set_server_mods sets the list and fills WorkshopItems=, Map= and mod map spawn regions the way the game does. " +
-                    "A separate dedicated server (not one hosted from the game): update_workshop_mods downloads or updates the WorkshopItems= mods with steamcmd, " +
+                    "A separate dedicated server (not one hosted from the game): update_server installs or updates the server itself with steamcmd on the game's Steam branch " +
+                    "and reports both versions (players can join only a server of the same version), update_workshop_mods downloads or updates the WorkshopItems= mods with steamcmd, " +
                     "start_server writes a start script (it updates the mods first) and starts the server in its own console window. " +
                     "Mods' own settings (media\\sandbox-options.txt) are options too: list_sections shows them with kind \"mods\". " +
                     "Players, roles and bans (the server's database, only while it is stopped): get_players, edit_player, save_role, delete_role, set_default_role, ban. " +
@@ -465,6 +466,44 @@ public sealed class PzTools(McpContext ctx)
         });
     }
 
+    [McpServerTool(Name = "update_server", Destructive = false, Idempotent = true)]
+    [Description("Installs or updates the separate dedicated server (Steam app 380870) with steamcmd (anonymous login), on the same Steam branch as the game " +
+        "on this PC, and reports the game's and the server's version: the game joins only a server of the same version (e.g. 42.23.0). " +
+        "A server in a Steam library is not touched (Steam updates it); a folder with a running server is refused. A first install is about 4 GB. " +
+        "With checkOnly it only reports the versions.")]
+    public async Task<string> UpdateServer(
+        [Description("Dedicated server folder; default: the app's setting or a Steam library. For a new install: an empty or missing folder")] string? install = null,
+        [Description("steamcmd.exe or its folder; default: the app's setting")] string? steamcmd = null,
+        [Description("Only report the versions, do not run steamcmd")] bool checkOnly = false)
+    {
+        LaunchOptions o;
+        string? gameDir;
+        lock (ctx.Gate)
+        {
+            o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd);
+            gameDir = ctx.Workspace.GameDir;
+        }
+        object Versions() => new
+        {
+            game = ServerInstall.Game(gameDir),
+            server = ServerInstall.Server(o.InstallDir),
+            installDir = o.InstallDir,
+        };
+        if (checkOnly) return Json(Versions());
+        if (string.IsNullOrEmpty(o.InstallDir)) throw new McpException("No dedicated server folder. Give install= (an empty folder installs a new server).");
+        if (o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= (the app can download it in the Start view).");
+        var log = new List<string>();
+        var r = await Launcher.UpdateServerAsync(gameDir, o.InstallDir, o.SteamCmd, line => { lock (log) log.Add(line); });
+        var texts = AppTexts.Load(Lang(null));
+        return Json(new
+        {
+            ok = r.Ok,
+            error = r.Error is null ? null : texts.Error(new ValueError(r.Error, r.Detail ?? "")),
+            versions = Versions(),
+            log = log.TakeLast(30),
+        });
+    }
+
     [McpServerTool(Name = "start_server", Destructive = false)]
     [Description("Starts a separate dedicated server with this profile and server name in its own console window. It writes <profile>\\pzcfg-launch\\<server>.bat, " +
         "which first updates the Workshop mods with steamcmd (unless updateMods=false) and then runs the server like StartServer64.bat. " +
@@ -473,6 +512,7 @@ public sealed class PzTools(McpContext ctx)
         [Description("Server name; default: the first server")] string? server = null,
         [Description("Only write the start script, do not run it")] bool scriptOnly = false,
         [Description("Update Workshop mods with steamcmd before the start")] bool? updateMods = null,
+        [Description("Update the server itself with steamcmd before the start (not for a server in a Steam library)")] bool? updateServer = null,
         [Description("Run without Steam (mods copied into the profile; players cannot get Workshop mods from the server)")] bool? nosteam = null,
         [Description("Java heap in GB; default: half the RAM, 2..8")] int? memoryGb = null,
         [Description("Dedicated server folder; default: the app's setting or a Steam library")] string? install = null,
@@ -481,7 +521,7 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate)
         {
             var cfg = Open(server);
-            var o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb);
+            var o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb, updateServer);
             if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
             if (o.UpdateMods && o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= or updateMods=false.");
             var path = scriptOnly ? Launcher.WriteScript(ctx.Workspace.ProfileDir, cfg.Name, o) : Launcher.Start(ctx.Workspace.ProfileDir, cfg.Name, o);

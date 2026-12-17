@@ -29,14 +29,17 @@ public class LaunchTests
     {
         var s = DedicatedServer.StartScript(@"C:\App\PzServerConfig.exe", @"E:\My Profile", "srv",
             new LaunchOptions(@"E:\pzds", @"D:\steamcmd\steamcmd.exe", UpdateMods: true, Steam: false, MemoryGb: 6));
-        Assert.Contains(@"C:\App\PzServerConfig.exe --update-mods --profile ""E:\My Profile"" --server srv --install E:\pzds --steamcmd D:\steamcmd\steamcmd.exe --nosteam", s);
+        Assert.Contains(@"C:\App\PzServerConfig.exe --update-mods --update-server --profile ""E:\My Profile"" --server srv --install E:\pzds --steamcmd D:\steamcmd\steamcmd.exe --nosteam", s);
         Assert.Contains("-Dzomboid.steam=0", s);
         Assert.Contains("-Xms6g -Xmx6g", s);
         Assert.Contains(@"""-cachedir=E:\My Profile"" -servername srv", s);
         Assert.Contains(@"-cp ""java/;java/projectzomboid.jar"" zombie.network.GameServer", s);
         Assert.True(s.IndexOf("--update-mods") < s.IndexOf("java.exe"));
-        var noUpdate = DedicatedServer.StartScript("a.exe", @"E:\p", "srv", new LaunchOptions(@"E:\pzds", null, UpdateMods: false));
+        var noUpdate = DedicatedServer.StartScript("a.exe", @"E:\p", "srv", new LaunchOptions(@"E:\pzds", null, UpdateMods: false, UpdateServer: false));
         Assert.DoesNotContain("--update-mods", noUpdate);
+        Assert.DoesNotContain("--update-server", noUpdate);
+        var serverOnly = DedicatedServer.StartScript("a.exe", @"E:\p", "srv", new LaunchOptions(@"E:\pzds", null, UpdateMods: false));
+        Assert.Contains("a.exe --update-server --profile", serverOnly);
         Assert.Contains("-Dzomboid.steam=1", noUpdate);
     }
 

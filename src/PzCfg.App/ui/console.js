@@ -4,15 +4,17 @@
 window.ConsoleView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast } = A;
-  const C = { state: null, server: null, log: [], busy: false, message: '', reason: '', command: '', timer: 0 };
+  const C = { state: null, server: null, log: [], busy: false, message: '', reason: '', command: '', timer: 0,
+    slog: null, slogFilter: localStorage.getItem('slogFilter') || 'mods' };
 
   async function ensure(force = false) {
     if (!A.S.server) { C.state = null; render(); return; }
     if (!force && C.state && C.server === A.S.server) { render(); return; }
     C.server = A.S.server;
-    const st = await guard(() => call('rcon', { server: C.server }));
+    const [st, lg] = await Promise.all([guard(() => call('rcon', { server: C.server })), loadLog()]);
     if (!st || C.server !== A.S.server) return;
     C.state = st;
+    C.slog = lg ?? C.slog;
     render();
   }
 
@@ -25,6 +27,37 @@ window.ConsoleView = (() => {
       if (A.S.view === 'console' && !C.busy && !typing && document.visibilityState === 'visible') await ensure(true).catch(() => {});
       schedule();
     }, 10000);
+  }
+
+  // The server's own log (server-console.txt): newest first, filtered to errors or to problems that point at a mod.
+  const loadLog = () => call('serverLog', { server: A.S.server, filter: C.slogFilter, max: 300 }).catch(() => null);
+
+  async function setLogFilter(f) {
+    C.slogFilter = f;
+    localStorage.setItem('slogFilter', f);
+    C.slog = await loadLog();
+    render();
+  }
+
+  function logPanel() {
+    const g = C.slog;
+    const seg = el('div', { class: 'seg' }, [['mods', 'slogMods', g?.modProblems], ['errors', 'slogErrors', g?.errors], ['all', 'slogAll', null]].map(([v, k, n]) =>
+      el('button', { type: 'button', class: C.slogFilter === v ? 'on' : null, onclick: () => guard(() => setLogFilter(v)) },
+        t(k) + (n != null ? ` (${n})` : ''))));
+    const head = el('div', { class: 'row wrap' }, seg,
+      el('button', { class: 'btn sm', type: 'button', onclick: () => guard(async () => { C.slog = await loadLog(); render(); }) }, icon('refresh'), el('span', { text: t('rcRefresh') })),
+      g?.exists ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => guard(() => call('openLog')) }, icon('folder'), el('span', { text: t('slogOpen') })) : null);
+    if (!g?.exists) return panel(t('slogTitle'), head, el('p', { class: 'hint', text: t('slogNone') }));
+    const when = g.modified ? new Date(g.modified).toLocaleString() : '';
+    const list = g.entries.slice().reverse();
+    return panel(t('slogTitle'), el('p', { class: 'hint', text: t('slogHint', g.path, when) }), head,
+      list.length ? el('div', { class: 'slog', role: 'log' }, ...list.map(e => el('div', { class: 'slog-line ' + e.level.toLowerCase() },
+        el('span', { class: 'slog-lv', text: e.level }),
+        e.mod ? el('span', { class: 'badge warn', title: t('slogModHint'), text: e.mod }) : null,
+        e.where ? el('span', { class: 'muted mono', text: e.where }) : null,
+        e.count > 1 ? el('span', { class: 'badge', text: '×' + e.count }) : null,
+        el('pre', { text: e.text }))))
+        : el('p', { class: 'hint', text: t(C.slogFilter === 'all' ? 'slogEmpty' : 'slogClean') }));
   }
 
   function logLine(cmd, text, err) {
@@ -134,6 +167,8 @@ window.ConsoleView = (() => {
     } else {
       main.append(el('p', { class: 'hint', text: t('rcCommandAdvanced') }));
     }
+
+    main.append(logPanel());
 
     if (C.log.length) {
       main.append(panel(t('rcLog'), el('div', { class: 'rc-log', role: 'log' }, ...C.log.slice().reverse().map(l =>

@@ -4,7 +4,7 @@
 window.LaunchView = (() => {
   const A = window.App;
   const { t, el, icon, call, guard, toast } = A;
-  const L = { state: null, server: null, log: [], busy: false, result: null };
+  const L = { state: null, server: null, log: [], busy: false, result: null, logFor: null, serverResult: null };
 
   window.addEventListener('host:launchLog', e => {
     L.log.push(e.detail.text);
@@ -28,8 +28,24 @@ window.LaunchView = (() => {
     if (st) { L.state = st; render(); }
   }
 
+  // Installs (into a folder the user picks) or updates the dedicated server with steamcmd on the game's branch.
+  async function serverUpdate(install) {
+    L.busy = true; L.log = []; L.logFor = 'server'; L.serverResult = null; render();
+    try {
+      const r = await guard(() => call(install ? 'launchServerInstall' : 'launchServerUpdate', { server: L.server }));
+      if (r) {
+        L.serverResult = r;
+        L.state = r.state;
+        toast(r.ok ? t('launchServerUpdated', r.version ?? '?') : (r.error || t('launchServerFailed')), !r.ok);
+      }
+    } finally {
+      L.busy = false;
+      render();
+    }
+  }
+
   async function update() {
-    L.busy = true; L.log = []; L.result = null; render();
+    L.busy = true; L.log = []; L.logFor = 'mods'; L.result = null; render();
     try {
       const r = await guard(() => call('launchUpdate', { server: L.server }));
       if (r) {
@@ -94,7 +110,14 @@ window.LaunchView = (() => {
           if (st) { L.state = st; render(); }
         } }, icon('folder'), el('span', { text: t('launchPick') })),
         s.installCustom ? el('button', { class: 'btn ghost sm', type: 'button', text: t('launchAuto'), onclick: () => set({ install: null }) }) : null),
-      el('p', { class: 'hint', text: t('launchInstallHint') })));
+      el('p', { class: 'hint', text: t('launchInstallHint') }),
+      s.installOk ? null : el('div', { class: 'row' },
+        el('button', { class: 'btn primary', type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(true) },
+          icon('download'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerInstall') }))),
+      s.installOk ? null : el('p', { class: 'hint', text: t('launchServerInstallHint') }),
+      !s.installOk && L.logFor === 'server' && (L.log.length || L.busy) ? logBox() : null));
+
+    main.append(versionsPanel(s));
 
     const steamInput = el('input', { type: 'text', value: s.steamCmd ?? '', placeholder: 'steamcmd.exe', 'aria-label': 'steamcmd.exe', spellcheck: false });
     steamInput.addEventListener('change', e => set({ steamCmd: e.target.value.trim() }));
@@ -109,6 +132,7 @@ window.LaunchView = (() => {
     mem.addEventListener('change', e => set({ memoryGb: Math.max(1, Math.min(64, parseInt(e.target.value, 10) || s.memoryDefault)) }));
     main.append(panel(t('launchOptions'),
       check(t('launchUpdateMods'), s.updateMods, v => set({ updateMods: v }), t('launchUpdateModsHint')),
+      check(t('launchUpdateServer'), s.updateServer, v => set({ updateServer: v }), t('launchUpdateServerHint')),
       check(t('launchSteam'), s.steam, v => set({ steam: v }), t(s.steam ? 'launchSteamHint' : 'launchNoSteamHint')),
       el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchMemory') }), mem,
         el('small', { class: 'hint', text: t('launchMemoryHint', s.memoryDefault) }))));
@@ -124,7 +148,7 @@ window.LaunchView = (() => {
       el('div', { class: 'row' },
         el('button', { class: 'btn', type: 'button', disabled: L.busy || !s.installOk || !s.steamCmd || !s.workshop.length, onclick: update },
           icon('refresh'), el('span', { text: L.busy ? t('launchUpdating') : t('launchUpdateNow') }))),
-      L.log.length || L.busy ? el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') }) : null,
+      L.logFor === 'mods' && (L.log.length || L.busy) ? logBox() : null,
       L.result?.synced?.length ? el('p', { class: 'hint', text: t('launchSynced', L.result.synced.length) }) : null));
 
     const canStart = s.installOk && (!s.updateMods || !!s.steamCmd) && !L.busy;
@@ -135,6 +159,30 @@ window.LaunchView = (() => {
       el('div', { class: 'row' },
         el('button', { class: 'btn', type: 'button', disabled: !s.installOk, onclick: () => script(false) }, icon('save'), el('span', { text: t('launchWriteScript') })),
         el('button', { class: 'btn primary', type: 'button', disabled: !canStart, onclick: () => script(true) }, icon('play'), el('span', { text: t('launchRun') })))));
+  }
+
+  const logBox = () => el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') });
+
+  // The game's and the server's version (as the game shows it): a player can join only a server of the same version.
+  function versionsPanel(s) {
+    const g = s.game ?? {}, v = s.serverInfo ?? {};
+    const ver = (x) => (x.version ?? t('launchVersionUnknown')) + (x.branch && x.branch !== 'public' ? ' · ' + t('launchBranch', x.branch) : '');
+    const both = g.version && v.version;
+    const same = both && g.version === v.version;
+    const kids = [
+      el('div', { class: 'launch-ver', text: t('launchGameVersion', ver(g)) }),
+      el('div', { class: 'launch-ver', text: t('launchServerVersion', s.installOk ? ver(v) : '—') }),
+    ];
+    if (s.installOk && both) kids.push(el('div', { class: 'banner ' + (same ? 'info' : 'err') },
+      el('div', { text: same ? t('launchVersionsMatch') : t('launchVersionsDiffer', g.version, v.version) })));
+    if (s.installOk) {
+      if (v.steamLibrary) kids.push(el('p', { class: 'hint', text: t('launchServerSteamLib') }));
+      else kids.push(el('div', { class: 'row' },
+        el('button', { class: 'btn' + (both && !same ? ' primary' : ''), type: 'button', disabled: L.busy || !s.steamCmd, onclick: () => serverUpdate(false) },
+          icon('refresh'), el('span', { text: L.busy && L.logFor === 'server' ? t('launchServerUpdating') : t('launchServerUpdate') }))));
+      if (L.logFor === 'server' && (L.log.length || L.busy)) kids.push(logBox());
+    }
+    return panel(t('launchVersions'), ...kids);
   }
 
   const $ = id => document.getElementById(id);

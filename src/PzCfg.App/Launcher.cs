@@ -10,12 +10,13 @@ public static class Launcher
 {
     /// <summary>What a start uses: the app's settings, with anything given explicitly put first.</summary>
     public static LaunchOptions Options(Settings s, string? install = null, string? steamCmd = null, bool? updateMods = null,
-        bool? steam = null, int? memoryGb = null) => new(
+        bool? steam = null, int? memoryGb = null, bool? updateServer = null) => new(
         InstallDir: (install ?? s.ServerInstall ?? DedicatedServer.FindInstall()) is { Length: > 0 } dir ? DedicatedServer.RealPath(dir) : "",
         SteamCmd: DedicatedServer.FindSteamCmd(steamCmd ?? s.SteamCmd),
         UpdateMods: updateMods ?? s.UpdateMods ?? true,
         Steam: steam ?? s.SteamMode ?? true,
-        MemoryGb: Math.Clamp(memoryGb ?? s.MemoryGb ?? DedicatedServer.DefaultMemoryGb(), 1, 64));
+        MemoryGb: Math.Clamp(memoryGb ?? s.MemoryGb ?? DedicatedServer.DefaultMemoryGb(), 1, 64),
+        UpdateServer: updateServer ?? s.UpdateServer ?? true);
 
     /// <summary>The start script of a server: &lt;profile&gt;\pzcfg-launch\&lt;server&gt;.bat.</summary>
     public static string ScriptPath(string profile, string server) => Path.Combine(profile, "pzcfg-launch", server + ".bat");
@@ -46,6 +47,18 @@ public static class Launcher
             syncToProfile: o.Steam ? null : profile, log, ct);
     }
 
+    /// <summary>
+    /// Installs or updates the dedicated server in <paramref name="installDir"/> on the game's Steam branch, so a player's
+    /// game and the server have the same version (the game refuses to join a server of another version).
+    /// </summary>
+    public static Task<ServerUpdateResult> UpdateServerAsync(string? gameDir, string installDir, string? steamCmd, Action<string>? log,
+        CancellationToken ct = default)
+    {
+        if (steamCmd is null) throw new FileNotFoundException("steamcmd.exe was not found");
+        var branch = ServerInstall.Game(gameDir).Branch;
+        return ServerInstall.UpdateAsync(steamCmd, installDir, branch, validate: false, log, ct);
+    }
+
     [DllImport("kernel32.dll")]
     private static extern bool AttachConsole(int pid);
 
@@ -64,14 +77,32 @@ public static class Launcher
             var server = o.Server ?? ws.Servers().FirstOrDefault() ?? throw new InvalidOperationException("No servers in " + ws.ProfileDir);
             var cfg = ws.Open(server);
             var opts = Options(settings, o.Install, o.SteamCmd, steam: o.NoSteam ? false : null);
+            var failed = false;
+            if (o.UpdateServer)
+            {
+                var info = ServerInstall.Server(opts.InstallDir);
+                if (info.SteamLibrary) output.WriteLine("[PZ Server Config] The server is in a Steam library: Steam updates it.");
+                else
+                {
+                    output.WriteLine($"[PZ Server Config] Updating the server in {opts.InstallDir} ...");
+                    var su = UpdateServerAsync(ws.GameDir, opts.InstallDir, opts.SteamCmd, line => output.WriteLine("  " + line)).GetAwaiter().GetResult();
+                    output.WriteLine("[PZ Server Config] Server: " + (su.Ok ? "OK " + su.Version : "FAILED (" + (su.Detail ?? su.Error) + ")"));
+                    failed |= !su.Ok;
+                }
+                var game = GameVersionReader.OfInstall(ws.GameDir);
+                var srv = GameVersionReader.OfInstall(opts.InstallDir);
+                if (game is not null && srv is not null && game != srv)
+                    output.WriteLine($"[PZ Server Config] WARNING: the game is {game}, the server is {srv}. Players cannot join a server of another version.");
+            }
+            if (!o.UpdateMods) return failed ? 1 : 0;
             var ids = DedicatedServer.WorkshopIds(cfg);
             output.WriteLine($"[PZ Server Config] {server}: {ids.Count} Workshop item(s)");
-            if (ids.Count == 0) return 0;
+            if (ids.Count == 0) return failed ? 1 : 0;
             var r = UpdateAsync(cfg, ws.ProfileDir, opts, line => output.WriteLine("  " + line)).GetAwaiter().GetResult();
             foreach (var i in r.Items)
                 output.WriteLine($"[PZ Server Config] {i.Id}: {(i.Ok ? "OK" : "FAILED")}{(i.Message is null ? "" : " (" + i.Message + ")")}");
             foreach (var s in r.Synced) output.WriteLine("[PZ Server Config] copied to " + s);
-            return r.Ok ? 0 : 1;
+            return r.Ok && !failed ? 0 : 1;
         }
         catch (Exception ex)
         {
