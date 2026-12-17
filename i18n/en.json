@@ -704,7 +704,7 @@
     "connect.cancelled": "Cancelled: Windows did not get administrator rights.",
     "connect.noRouter": "The router does not answer over UPnP. Forward the ports in the router's settings by hand.",
     "connect.noLan": "This PC has no address on the home network.",
-    "connect.routerRefused": "The router did not accept forwarding port {0}. UPnP may be off there, or another PC uses the port."
+    "connect.routerRefused": "The router did not accept forwarding port {0} (UPnP error {1}). Code 501 means UPnP is on, but the router itself could not open the port: check its UPnP settings (allowed ports and addresses) or forward the ports by hand. Codes 606 and 718: the router forbids this port, or another device already has it."
   },
   "sections": {
     "_mods": "Mods and map",

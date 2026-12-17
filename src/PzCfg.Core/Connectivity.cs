@@ -194,7 +194,11 @@ public static class Connectivity
 
     private static bool IsLocal(string host) => IPAddress.TryParse(host, out var a) && (Kind(a.ToString()) == "private" || IPAddress.IsLoopback(a));
 
-    private static async Task<XElement?> SoapAsync(HttpClient http, Router r, string action, params (string Name, string Value)[] args)
+    private static async Task<XElement?> SoapAsync(HttpClient http, Router r, string action, params (string Name, string Value)[] args) =>
+        (await SoapOrErrorAsync(http, r, action, args)).Response;
+
+    /// <summary>The action's response, or the router's UPnP error ("501 Action Failed") when it refuses.</summary>
+    private static async Task<(XElement? Response, string? Error)> SoapOrErrorAsync(HttpClient http, Router r, string action, params (string Name, string Value)[] args)
     {
         var body = new StringBuilder();
         body.Append("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>");
@@ -204,8 +208,14 @@ public static class Connectivity
         using var req = new HttpRequestMessage(HttpMethod.Post, r.Control) { Content = new StringContent(body.ToString(), Encoding.UTF8, "text/xml") };
         req.Headers.TryAddWithoutValidation("SOAPAction", $"\"{r.Service}#{action}\"");
         using var res = await http.SendAsync(req);
-        if (!res.IsSuccessStatusCode) return null;  // 500 + UPnPError: e.g. no such mapping
-        return XDocument.Parse(await res.Content.ReadAsStringAsync()).Descendants().FirstOrDefault(e => e.Name.LocalName == action + "Response");
+        var text = await res.Content.ReadAsStringAsync();
+        if (!res.IsSuccessStatusCode)  // 500 + UPnPError: e.g. 714 no such mapping, 501 the router could not do it
+        {
+            var code = Regex.Match(text, "<errorCode>(\\d+)</errorCode>");
+            var what = Regex.Match(text, "<errorDescription>([^<]*)</errorDescription>");
+            return (null, code.Success ? (code.Groups[1].Value + " " + what.Groups[1].Value).Trim() : "HTTP " + (int)res.StatusCode);
+        }
+        return (XDocument.Parse(text).Descendants().FirstOrDefault(e => e.Name.LocalName == action + "Response"), null);
     }
 
     private static string? Arg(XElement? e, string name) => e?.Elements().FirstOrDefault(x => x.Name.LocalName == name)?.Value;
@@ -220,14 +230,17 @@ public static class Connectivity
         return e is null ? null : Arg(e, "NewInternalClient");
     }
 
-    /// <summary>Asks the router to forward UDP <paramref name="port"/> to <paramref name="lanIp"/> (as the game's server does with UPnP=true).</summary>
-    public static async Task<bool> AddMappingAsync(HttpClient http, Router r, int port, string lanIp)
+    /// <summary>
+    /// Asks the router to forward UDP <paramref name="port"/> to <paramref name="lanIp"/> (as the game's server does with UPnP=true);
+    /// null when it did, else the router's UPnP error.
+    /// </summary>
+    public static async Task<string?> AddMappingAsync(HttpClient http, Router r, int port, string lanIp)
     {
-        var e = await SoapAsync(http, r, "AddPortMapping",
+        var (_, error) = await SoapOrErrorAsync(http, r, "AddPortMapping",
             ("NewRemoteHost", ""), ("NewExternalPort", port.ToString(CultureInfo.InvariantCulture)), ("NewProtocol", "UDP"),
             ("NewInternalPort", port.ToString(CultureInfo.InvariantCulture)), ("NewInternalClient", lanIp), ("NewEnabled", "1"),
             ("NewPortMappingDescription", "PZ Server " + port), ("NewLeaseDuration", "0"));
-        return e is not null;
+        return error;
     }
 
     /// <summary>

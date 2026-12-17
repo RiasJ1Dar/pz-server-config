@@ -91,10 +91,11 @@ public class ConnectivityRouterTests
                 {
                     "GetExternalIPAddress" => "<NewExternalIPAddress>93.170.1.2</NewExternalIPAddress>",
                     "GetSpecificPortMappingEntry" => maps.TryGetValue(int.Parse(Arg("NewExternalPort")), out var ip) ? $"<NewInternalClient>{ip}</NewInternalClient>" : null,
+                    "AddPortMapping" when Arg("NewExternalPort") == "16999" => null,  // like a router that cannot open ports
                     "AddPortMapping" => (maps[int.Parse(Arg("NewExternalPort"))] = Arg("NewInternalClient")) is not null && Arg("NewProtocol") == "UDP" ? "" : null,
                     _ => null,
                 };
-                if (inner is null) { status = "500 Internal Server Error"; body = "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><detail><UPnPError><errorCode>714</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>"; }
+                if (inner is null) { status = "500 Internal Server Error"; body = "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><s:Fault><detail><UPnPError><errorCode>" + (act == "AddPortMapping" ? "501</errorCode><errorDescription>Action Failed</errorDescription>" : "714</errorCode>") + "</UPnPError></detail></s:Fault></s:Body></s:Envelope>"; }
                 else body = $"<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\"><s:Body><u:{act}Response xmlns:u=\"{Svc}\">{inner}</u:{act}Response></s:Body></s:Envelope>";
             }
             var bytes = System.Text.Encoding.UTF8.GetBytes(body);
@@ -122,8 +123,9 @@ public class ConnectivityRouterTests
             Assert.Equal("93.170.1.2", await Connectivity.ExternalIpAsync(http, r));
             Assert.Equal("192.168.31.4", await Connectivity.MappingAsync(http, r, 16261));
             Assert.Null(await Connectivity.MappingAsync(http, r, 16262));
-            Assert.True(await Connectivity.AddMappingAsync(http, r, 16262, "192.168.31.4"));
+            Assert.Null(await Connectivity.AddMappingAsync(http, r, 16262, "192.168.31.4"));
             Assert.Equal("192.168.31.4", await Connectivity.MappingAsync(http, r, 16262));
+            Assert.Equal("501 Action Failed", await Connectivity.AddMappingAsync(http, r, 16999, "192.168.31.4"));
             // a device outside this network is not asked
             Assert.Null(await Connectivity.ReadRouterAsync(http, "http://93.170.1.2:5000/desc.xml"));
         }

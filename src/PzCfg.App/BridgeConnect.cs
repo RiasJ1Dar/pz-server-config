@@ -66,8 +66,8 @@ public sealed partial class Bridge
         var router = await Connectivity.FindRouterAsync(http, TimeSpan.FromSeconds(2.5)) ?? throw new InvalidOperationException(ConnectError("connect.noRouter"));
         var lan = Connectivity.LanIps().FirstOrDefault() ?? throw new InvalidOperationException(ConnectError("connect.noLan"));
         foreach (var port in steam ? new[] { def, udp } : [def])
-            if (await Connectivity.MappingAsync(http, router, port) is null && !await Connectivity.AddMappingAsync(http, router, port, lan))
-                throw new InvalidOperationException(ConnectError("connect.routerRefused", port));
+            if (await Connectivity.MappingAsync(http, router, port) is null && await Connectivity.AddMappingAsync(http, router, port, lan) is { } error)
+                throw new InvalidOperationException(ConnectError("connect.routerRefused", port, error));
         return await ConnectCheckAsync(p);
     }
 }
