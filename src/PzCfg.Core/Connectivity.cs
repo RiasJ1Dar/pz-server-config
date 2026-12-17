@@ -134,35 +134,82 @@ public static class Connectivity
     ];
 
     /// <summary>Asks the local network for an internet gateway (SSDP), then reads its description; null when none answers.</summary>
+    /// <summary>Every IPv4 address of this PC's working network adapters (VPN and virtual adapters too).</summary>
+    public static List<IPAddress> LocalIps() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+            .Select(a => a.Address).Distinct().ToList();
+
+    /// <summary>This PC's address on the network <paramref name="host"/> is on (the router's LAN), else the first LAN address.</summary>
+    public static string? LanIpFor(string host)
+    {
+        if (IPAddress.TryParse(host, out var h) && h.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var hb = h.GetAddressBytes();
+            foreach (var a in NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
+                         .SelectMany(n => n.GetIPProperties().UnicastAddresses).Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork))
+            {
+                var ab = a.Address.GetAddressBytes(); var mb = a.IPv4Mask.GetAddressBytes();
+                if (mb.Length == 4 && Enumerable.Range(0, 4).All(i => (ab[i] & mb[i]) == (hb[i] & mb[i])) && !mb.All(b => b == 0)) return a.Address.ToString();
+            }
+        }
+        return LanIps().FirstOrDefault();
+    }
+
     public static async Task<Router?> FindRouterAsync(HttpClient http, TimeSpan wait)
     {
         var locations = new HashSet<string>();
-        using (var udp = new UdpClient(AddressFamily.InterNetwork))
+        var target = new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900);
+        var sockets = new List<UdpClient>();
+        try
         {
-            udp.Client.ReceiveTimeout = (int)wait.TotalMilliseconds;
-            var target = new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900);
-            // To everyone (multicast) and to each default gateway directly: a firewall or antivirus often drops the answers
-            // to a multicast question for ordinary programs, but lets through the answer to a question sent to the router itself.
-            var targets = Gateways().Select(g => new IPEndPoint(g, 1900)).Prepend(target).ToList();
+            // Unbound, Windows sends a multicast through the adapter with the lowest metric, often a VPN or virtual one,
+            // so the router never hears it. Ask through every adapter (bound to its address, multicast out of it), and
+            // also ask each default gateway directly.
+            sockets.Add(new UdpClient(AddressFamily.InterNetwork));
+            foreach (var ip in LocalIps())
+            {
+                try
+                {
+                    var u = new UdpClient(new IPEndPoint(ip, 0));
+                    u.Client.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, ip.GetAddressBytes());
+                    sockets.Add(u);
+                }
+                catch (SocketException) { }
+            }
+            var gateways = Gateways().Select(g => new IPEndPoint(g, 1900)).ToList();
             foreach (var st in new[] { "urn:schemas-upnp-org:device:InternetGatewayDevice:1", "urn:schemas-upnp-org:device:InternetGatewayDevice:2" })
             {
                 var msg = Encoding.ASCII.GetBytes($"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: {st}\r\n\r\n");
-                foreach (var to in targets)
+                foreach (var (u, i) in sockets.Select((u, i) => (u, i)))
+                    foreach (var to in i == 0 ? gateways.Prepend(target) : [target])
+                    {
+                        try { await u.SendAsync(msg, msg.Length, to); }
+                        catch (SocketException) { }  // one unreachable adapter or gateway must not stop the others
+                    }
+            }
+            var pending = sockets.ToDictionary(u => u.ReceiveAsync(), u => u);
+            var until = DateTime.UtcNow + wait;
+            while (pending.Count > 0 && DateTime.UtcNow < until)
+            {
+                var timeout = Task.Delay(until - DateTime.UtcNow);
+                var done = await Task.WhenAny(pending.Keys.Cast<Task>().Append(timeout));
+                if (done == timeout) break;
+                var recv = (Task<UdpReceiveResult>)done;
+                var u = pending[recv]; pending.Remove(recv);
+                if (recv.IsCompletedSuccessfully)
                 {
-                    try { await udp.SendAsync(msg, msg.Length, to); }
-                    catch (SocketException) { }  // one unreachable gateway must not stop the others
+                    var m = Regex.Match(Encoding.ASCII.GetString(recv.Result.Buffer), @"^LOCATION:\s*(\S+)", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+                    if (m.Success) locations.Add(m.Groups[1].Value.Trim());
+                    pending[u.ReceiveAsync()] = u;
                 }
             }
-            var until = DateTime.UtcNow + wait;
-            while (DateTime.UtcNow < until)
-            {
-                var left = until - DateTime.UtcNow;
-                var recv = udp.ReceiveAsync();
-                if (await Task.WhenAny(recv, Task.Delay(left)) != recv) break;
-                var text = Encoding.ASCII.GetString(recv.Result.Buffer);
-                var m = Regex.Match(text, @"^LOCATION:\s*(\S+)", RegexOptions.IgnoreCase | RegexOptions.Multiline);
-                if (m.Success) locations.Add(m.Groups[1].Value.Trim());
-            }
+        }
+        finally
+        {
+            foreach (var u in sockets) u.Dispose();  // also ends the receives still waiting
         }
         foreach (var loc in locations)
             if (await ReadRouterAsync(http, loc) is { } r) return r;

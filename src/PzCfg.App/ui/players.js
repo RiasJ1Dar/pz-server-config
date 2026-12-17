@@ -254,7 +254,8 @@ window.PlayersView = (() => {
       const port = r.ports[0]?.port;
       const copy = text => el('button', { class: 'btn sm', type: 'button', text: t('copy'), onclick: async () => { await call('copy', { text }); toast(t('copied')); } });
       // the address
-      if (r.address) kids.push(el('div', { class: 'connect-addr' }, el('span', { text: t('connectAddress') }), el('b', { class: 'mono', text: r.address }), copy(r.address)));
+      if (r.routerBlocked) kids.push(el('div', { class: 'banner err', text: t('connectProviderNat', r.externalIp ?? '', r.routerBlocked) }));
+      else if (r.address) kids.push(el('div', { class: 'connect-addr' }, el('span', { text: t('connectAddress') }), el('b', { class: 'mono', text: r.address }), copy(r.address)));
       else if (r.externalKind === 'cgnat') kids.push(el('div', { class: 'banner err', text: t('connectCgnat', r.externalIp) }));
       else if (r.externalKind === 'private') kids.push(el('div', { class: 'banner warn', text: t('connectDoubleNat', r.externalIp) }));
       else kids.push(el('div', { class: 'banner info', text: t('connectNoExternal') }));
@@ -274,7 +275,7 @@ window.PlayersView = (() => {
       if (!r.running) tips.push(t('connectTipStart'));
       if (r.firewallKnown && !r.firewallOn) tips.push(t('connectTipOtherFw'));
       if (r.ports.some(x => x.firewall === 'blocked')) tips.push(t('connectTipBlocked'));
-      if (r.routerFound && r.running && r.upnpOption && r.ports.some(x => x.router === 'missing')) tips.push(t('connectTipUpnpFailed'));
+      if (r.routerFound && r.running && r.upnpOption && !r.routerBlocked && r.ports.some(x => x.router === 'missing')) tips.push(t('connectTipUpnpFailed'));
       if (!r.routerFound) tips.push(t('connectTipNoUpnp', r.ports.map(x => x.port).join(', ')));
       if (!r.dedicatedSteam) tips.push(t('connectTipNoSteam'));
       if (tips.length) kids.push(el('ul', { class: 'connect-tips' }, ...tips.map(x => el('li', { text: x }))));
@@ -292,7 +293,7 @@ window.PlayersView = (() => {
       again.onclick = () => run();
       kids.push(el('div', { class: 'row' },
         r.ports.some(x => x.firewall === 'missing') ? fwBtn : null,
-        r.routerFound && r.lanIps.length && r.ports.some(x => x.router === 'missing') ? rtBtn : null,
+        r.routerFound && r.lanIps.length && !r.routerBlocked && r.ports.some(x => x.router === 'missing') ? rtBtn : null,
         again));
       if (r.ports.some(x => x.firewall === 'missing')) kids.push(el('p', { class: 'hint' }, el('span', { text: t('connectFwManual') + ' ' }), el('code', { class: 'mono connect-cmd', text: r.command })));
       body.replaceChildren(...kids.filter(Boolean));

@@ -22,6 +22,13 @@ public sealed partial class Bridge
         return (def, udp, steam, upnp, apps);
     }
 
+    /// <summary>
+    /// The router's UPnP error 501 to forwarding, and which router: such a router has turned forwarding off itself, usually
+    /// because the provider keeps it behind the provider's own NAT (whose address may change from one check to the next).
+    /// Kept while the app runs; the router button asks again.
+    /// </summary>
+    private static (string Error, string Router)? _routerBlocked;
+
     private string ConnectError(string code, params object[] args) =>
         Texts.Error(new ValueError(code, args.Select(a => Convert.ToString(a, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToArray()));
 
@@ -34,6 +41,7 @@ public sealed partial class Bridge
         node["running"] = await Task.Run(() => ServerProcess.Find(cfg.ProfileDir, cfg.Name).Count > 0);
         node["dedicatedSteam"] = Launcher.Options(_settings).Steam;
         node["command"] = "netsh " + Connectivity.FirewallCommand(report.Ports.Select(x => x.Port));
+        if (report.RouterFound && _routerBlocked is { } b && b.Router == report.RouterName) node["routerBlocked"] = b.Error;
         return node;
     }
 
@@ -64,10 +72,18 @@ public sealed partial class Bridge
         var (def, udp, steam, _, _) = ConnectParams(cfg);
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
         var router = await Connectivity.FindRouterAsync(http, TimeSpan.FromSeconds(2.5)) ?? throw new InvalidOperationException(ConnectError("connect.noRouter"));
-        var lan = Connectivity.LanIps().FirstOrDefault() ?? throw new InvalidOperationException(ConnectError("connect.noLan"));
+        var lan = Connectivity.LanIpFor(router.Control.Host) ?? throw new InvalidOperationException(ConnectError("connect.noLan"));
+        _routerBlocked = null;
         foreach (var port in steam ? new[] { def, udp } : [def])
             if (await Connectivity.MappingAsync(http, router, port) is null && await Connectivity.AddMappingAsync(http, router, port, lan) is { } error)
-                throw new InvalidOperationException(ConnectError("connect.routerRefused", port, error));
+            {
+                // 501 "Action Failed": the router answers but has turned forwarding off itself (e.g. miniupnpd behind the provider's
+                // NAT). Not a refusal of this port: the dialog explains it instead of an error.
+                if (!error.StartsWith("501", StringComparison.Ordinal))
+                    throw new InvalidOperationException(ConnectError("connect.routerRefused", port, error));
+                _routerBlocked = (error, router.Name);
+                break;
+            }
         return await ConnectCheckAsync(p);
     }
 }
