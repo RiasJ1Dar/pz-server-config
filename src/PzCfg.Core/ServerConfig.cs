@@ -58,9 +58,10 @@ public sealed class ServerConfig
     {
         var dir = Path.Combine(profileDir, "Server");
         if (!Directory.Exists(dir)) return [];
+        // The same servers the game's Host screen lists (ServerSettingsManager.readAllSettings): not <name>_zombies.ini.
         return Directory.EnumerateFiles(dir, "*.ini")
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(n => !string.IsNullOrEmpty(n))
+            .Where(n => !string.IsNullOrEmpty(n) && ServerManage.ShownByGame(n!))
             .Select(n => n!)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();

@@ -188,6 +188,7 @@ function paintTarget() {
   label.dataset.t = S.target === 'save' ? 'saveLabel' : 'server';
   label.textContent = t(label.dataset.t);
   for (const v of SERVER_VIEWS) $(VIEWS[v]).hidden = S.target === 'save';
+  $('serversBtn').hidden = S.target === 'save';
   if (S.target === 'save' && SERVER_VIEWS.includes(S.view)) showView('settings');
 }
 
@@ -589,6 +590,7 @@ $('pickProfile').addEventListener('click', async () => {
 });
 $('openFolder').addEventListener('click', () => guard(() => call('openFolder', { server: S.server })));
 $('backupsBtn').addEventListener('click', showBackups);
+$('serversBtn').addEventListener('click', () => window.ServersView.open());
 $('mcpBtn').addEventListener('click', showMcp);
 let searchTimer = 0;
 $('search').addEventListener('input', e => {
@@ -601,6 +603,16 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('search').focus(); $('search').select(); }
 });
 
-window.App = { S, call, t, el, icon, toast, guard, updateSave, $, showView, reloadServer: () => guard(() => load(S.server, true)) };
+window.App = {
+  S, call, t, el, icon, toast, guard, updateSave, $, showView, confirmLeave,
+  reloadServer: () => guard(() => load(S.server, true)),
+  // After a server was made, copied, renamed or deleted: the new list, with this one chosen.
+  setServers: async (servers, pick) => {
+    S.servers = servers;
+    S.spawnDirty = false; S.modsDirty = false;
+    await fillTargets(pick);
+    updateSave();
+  },
+};
 applyTheme();
 start().then(() => showView(localStorage.getItem('view') || 'settings')).catch(e => toast(e.message, true));

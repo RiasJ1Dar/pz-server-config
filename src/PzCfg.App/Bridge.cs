@@ -76,6 +76,10 @@ public sealed partial class Bridge
         "openFolder" => OpenFolder(p["server"]?.GetValue<string>()),
         "load" => Load(p["server"]!.GetValue<string>()),
         "saves" => SavesNode(),
+        "serverCreate" => ServerCreate(p["name"]!.GetValue<string>()),
+        "serverCopy" => ServerCopy(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>(), p["world"]?.GetValue<bool>() ?? false),
+        "serverRename" => ServerRename(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>()),
+        "serverDelete" => ServerDelete(p["name"]!.GetValue<string>(), p["world"]?.GetValue<bool>() ?? false),
         "validate" => Validate(p),
         "save" => Save(p),
         "backups" => ListBackups(p["server"]!.GetValue<string>()),
@@ -151,6 +155,51 @@ public sealed partial class Bridge
         _settings.Save();
         return new JsonObject { ["profile"] = dir, ["servers"] = ToNode(_ws.Servers()), ["saves"] = SavesNode() };
     }
+
+    // ---------- servers: new, copy, rename, delete (ServerManage) ----------
+
+    private T Manage<T>(Func<T> f)
+    {
+        try { return f(); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("server.", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(Texts.Error(new ValueError(ex.Message)), ex);
+        }
+    }
+
+    private JsonObject Servers(string pick, JsonObject? extra = null)
+    {
+        if (_persist) { _settings.Server = pick; _settings.Save(); }
+        var o = extra ?? new JsonObject();
+        o["servers"] = ToNode(_ws.Servers());
+        o["server"] = pick;
+        return o;
+    }
+
+    private JsonObject ServerCreate(string name) => Manage(() =>
+    {
+        ServerManage.Create(_ws.ProfileDir, name, _ws.Schema, _ws.GameDir);
+        return Servers(name);
+    });
+
+    private JsonObject ServerCopy(string from, string to, bool world) => Manage(() =>
+    {
+        ServerManage.Copy(_ws.ProfileDir, from, to, world);
+        return Servers(to);
+    });
+
+    private JsonObject ServerRename(string from, string to) => Manage(() =>
+    {
+        var backup = ServerManage.Rename(_ws.ProfileDir, from, to);
+        return Servers(to, new JsonObject { ["renamed"] = to, ["backup"] = backup });
+    });
+
+    private JsonObject ServerDelete(string name, bool world) => Manage(() =>
+    {
+        var dir = ServerManage.Delete(_ws.ProfileDir, name, world);
+        var left = _ws.Servers();
+        return Servers(left.FirstOrDefault() ?? "", new JsonObject { ["dir"] = dir });
+    });
 
     /// <summary>The profile's single-player saves for the switch "Server / Single player", the most recently played first.</summary>
     private JsonArray SavesNode() => new(SaveGames.List(_ws.ProfileDir).Select(g => (JsonNode)new JsonObject

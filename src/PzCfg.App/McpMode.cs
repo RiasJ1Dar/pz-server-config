@@ -156,6 +156,44 @@ public sealed class PzTools(McpContext ctx)
         }
     }
 
+    private string Manage(Func<object> f)
+    {
+        try { return Json(f()); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("server.", StringComparison.Ordinal))
+        {
+            throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+        }
+    }
+
+    [McpServerTool(Name = "create_server", Destructive = false)]
+    [Description("Makes a new server in the profile with the game's default settings and the spawn regions of the game's maps (like the game's Host > Manage settings > Create new). " +
+                 "The name must be one the game lists: no . ; : \" and not containing _zombies.")]
+    public string CreateServer([Description("New server name")] string name)
+    {
+        lock (ctx.Gate) return Manage(() => { ServerManage.Create(ctx.Workspace.ProfileDir, name, ctx.Workspace.Schema, ctx.Workspace.GameDir); return new { ok = true, server = name, servers = ctx.Workspace.Servers() }; });
+    }
+
+    [McpServerTool(Name = "copy_server", Destructive = false)]
+    [Description("Copies a server's settings under a new name; its own spawn points file goes along. With world=true the world (Saves\\Multiplayer\\<name>) and the players' database (db\\<name>.db) are copied too; the server must be stopped for that.")]
+    public string CopyServer([Description("Server to copy")] string from, [Description("New name")] string to, [Description("Also copy the world and the players")] bool world = false)
+    {
+        lock (ctx.Gate) return Manage(() => { ServerManage.Copy(ctx.Workspace.ProfileDir, from, to, world); return new { ok = true, server = to, servers = ctx.Workspace.Servers() }; });
+    }
+
+    [McpServerTool(Name = "rename_server", Destructive = true)]
+    [Description("Gives a stopped server a new name together with its world, players' database and this program's backups (the game's own rename would leave the world behind). The settings are backed up first.")]
+    public string RenameServer([Description("Current name")] string from, [Description("New name")] string to)
+    {
+        lock (ctx.Gate) return Manage(() => new { ok = true, server = to, backup = ServerManage.Rename(ctx.Workspace.ProfileDir, from, to), servers = ctx.Workspace.Servers() });
+    }
+
+    [McpServerTool(Name = "delete_server", Destructive = true)]
+    [Description("Takes a stopped server off the list. Nothing is deleted for good: its settings files (and with world=true its world and players' database) move to <profile>\\pzcfg-backups\\_deleted\\<name>-<time>; moving them back restores it.")]
+    public string DeleteServer([Description("Server name")] string name, [Description("Also move its world and players' database aside")] bool world = false)
+    {
+        lock (ctx.Gate) return Manage(() => new { ok = true, movedTo = ServerManage.Delete(ctx.Workspace.ProfileDir, name, world), servers = ctx.Workspace.Servers() });
+    }
+
     [McpServerTool(Name = "get_options", ReadOnly = true, Idempotent = true)]
     [Description("Lists options with their current values. Filter by a text query (name, key or description), by section, or to changed/invalid ones.")]
     public string GetOptions(

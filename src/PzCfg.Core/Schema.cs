@@ -48,6 +48,8 @@ public sealed record GroupDef(string Id, bool Custom, bool SteamOnly, string? Mo
 public sealed class Schema
 {
     public required string GameVersion { get; init; }
+    /// <summary>SandboxVars.lua VERSION the game writes (SandboxOptions.SANDBOX_VERSION).</summary>
+    public int SandboxFileVersion { get; init; } = 6;
     public required IReadOnlyList<GroupDef> ServerGroups { get; init; }
     public required IReadOnlyList<GroupDef> SandboxPages { get; init; }
     public required IReadOnlyList<OptionDef> Server { get; init; }
@@ -70,6 +72,7 @@ public sealed class Schema
         return new Schema
         {
             GameVersion = GameVersion,
+            SandboxFileVersion = SandboxFileVersion,
             ServerGroups = ServerGroups,
             SandboxPages = pages,
             Server = Server,
@@ -110,6 +113,7 @@ public sealed class Schema
         return new Schema
         {
             GameVersion = root.GetProperty("gameVersion").GetString()!,
+            SandboxFileVersion = root.TryGetProperty("sandboxFileVersion", out var sv) && sv.TryGetInt32(out var v) ? v : 6,
             ServerGroups = Groups(root.GetProperty("serverGroups")),
             SandboxPages = Groups(root.GetProperty("sandboxPages")),
             Server = root.GetProperty("server").EnumerateArray().Select(e => Option(e, OptionKind.Server)).ToList(),
