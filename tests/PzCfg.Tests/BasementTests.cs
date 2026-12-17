@@ -154,6 +154,29 @@ public sealed class BasementTests : IDisposable
     }
 
     [Fact]
+    public void SavingKeepsTheWorldEditorsOwnProjectKeysAndFiles()
+    {
+        var cat = BasementCatalog.Create(_dir, BasementCatalog.Parse(Lua, null));
+        var mods = Path.Combine(_dir, "mods");
+        var dir = Path.Combine(mods, "Moved");
+        Directory.CreateDirectory(Path.Combine(dir, "42", "media", "lua", "client", "Moved"));
+        File.WriteAllText(Path.Combine(dir, "42", "media", "lua", "client", "Moved", "BunkerLift.lua"), "-- lift");
+        File.WriteAllText(Path.Combine(dir, BasementProject.FileName), """
+            { "mod_id": "Moved", "name": "Moved", "map": "Muldraugh, KY",
+              "placements": [ { "basement": "lot_basement_house_07_B", "x": 100, "y": 100, "z": 0, "stairDir": "N", "access": null } ],
+              "moved": [ { "from": [10, 20], "to": [30, 40] } ] }
+            """);
+        // The window sends only the fields it shows: a new project with another placement.
+        var p = new BasementProject { ModId = "Moved", Name = "Moved", Placements = [new("lot_basement_house_07_B", 200, 200, 0, "N")] };
+        BasementMod.Write(cat, null, p, mods, Path.Combine(_dir, "backups"));
+        var saved = JsonNode.Parse(File.ReadAllText(Path.Combine(dir, BasementProject.FileName)))!;
+        Assert.Equal(30, saved["moved"]![0]!["to"]![0]!.GetValue<int>());
+        Assert.Equal(200, saved["placements"]![0]!["x"]!.GetValue<int>());
+        Assert.Equal("-- lift", File.ReadAllText(Path.Combine(dir, "42", "media", "lua", "client", "Moved", "BunkerLift.lua")));
+        Assert.Equal(saved.ToJsonString(), BasementProject.Open(dir).ToJson().ToJsonString());
+    }
+
+    [Fact]
     public void CatalogMatchesTheWorldEditorOnTheGame()
     {
         var game = Game();

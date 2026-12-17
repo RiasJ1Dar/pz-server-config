@@ -458,16 +458,32 @@ public sealed class BasementProject
     public string Map { get; set; } = BasementCatalog.MapId;
     public List<BasementPlacement> Placements { get; set; } = [];
 
-    public JsonObject ToJson() => new()
+    private static readonly string[] Known = ["mod_id", "name", "map", "placements"];
+    // Keys this app does not use (the world editor's "moved" houses, say): written back unchanged.
+    private readonly List<(string Key, JsonNode? Value)> other = [];
+
+    public JsonObject ToJson()
     {
-        ["mod_id"] = ModId,
-        ["name"] = Name,
-        ["map"] = Map,
-        ["placements"] = new JsonArray(Placements.Select(p => (JsonNode)new JsonObject
+        var o = new JsonObject
         {
-            ["basement"] = p.Basement, ["x"] = p.X, ["y"] = p.Y, ["z"] = p.Z, ["stairDir"] = p.StairDir, ["access"] = p.Access,
-        }).ToArray()),
-    };
+            ["mod_id"] = ModId,
+            ["name"] = Name,
+            ["map"] = Map,
+            ["placements"] = new JsonArray(Placements.Select(p => (JsonNode)new JsonObject
+            {
+                ["basement"] = p.Basement, ["x"] = p.X, ["y"] = p.Y, ["z"] = p.Z, ["stairDir"] = p.StairDir, ["access"] = p.Access,
+            }).ToArray()),
+        };
+        foreach (var (k, v) in other) o[k] = v?.DeepClone();
+        return o;
+    }
+
+    /// <summary>Takes the keys this app does not use from an older copy of the project, unless already set.</summary>
+    public void KeepOtherKeys(BasementProject old)
+    {
+        foreach (var (k, v) in old.other)
+            if (!other.Any(e => e.Key == k)) other.Add((k, v?.DeepClone()));
+    }
 
     public static BasementProject FromJson(JsonNode n)
     {
@@ -477,6 +493,9 @@ public sealed class BasementProject
             Name = n["name"]?.GetValue<string>() ?? "",
             Map = n["map"]?.GetValue<string>() ?? BasementCatalog.MapId,
         };
+        if (n is JsonObject all)
+            foreach (var (k, v) in all)
+                if (!Known.Contains(k)) p.other.Add((k, v?.DeepClone()));
         if (n["placements"] is JsonArray a)
             foreach (var q in a.OfType<JsonObject>())
                 p.Placements.Add(new BasementPlacement(q["basement"]!.GetValue<string>(), q["x"]!.GetValue<int>(), q["y"]!.GetValue<int>(),
@@ -623,9 +642,16 @@ public static class BasementMod
     /// </summary>
     public static BasementModWrite Write(BasementCatalog cat, MapLots? lots, BasementProject p, string modsDir, string backupRoot)
     {
-        var built = Build(cat, lots, p);
         var root = Path.GetFullPath(Path.Combine(modsDir, p.ModId));
         if (!root.StartsWith(Path.GetFullPath(modsDir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("bsmBadId");
+        // The world editor keeps more in the project file (moved houses): carry those keys over.
+        var oldFile = Path.Combine(root, BasementProject.FileName);
+        if (File.Exists(oldFile))
+        {
+            try { p.KeepOtherKeys(BasementProject.FromJson(JsonNode.Parse(File.ReadAllText(oldFile))!)); }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException) { }
+        }
+        var built = Build(cat, lots, p);
         string? backup = null;
         if (Directory.Exists(root))
         {
