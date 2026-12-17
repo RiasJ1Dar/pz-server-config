@@ -76,6 +76,11 @@ public sealed partial class Bridge
         "openFolder" => OpenFolder(p["server"]?.GetValue<string>()),
         "load" => Load(p["server"]!.GetValue<string>()),
         "saves" => SavesNode(),
+        "presets" => PresetsNode(p["server"]!.GetValue<string>()),
+        "presetPlan" => PresetPlan(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
+        "presetSave" => PresetSave(p["server"]!.GetValue<string>(), p["name"]!.GetValue<string>(), p["overwrite"]?.GetValue<bool>() ?? false, p["values"] as JsonObject),
+        "presetDelete" => PresetDelete(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
+        "presetSpawn" => PresetSpawn(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
         "serverCreate" => ServerCreate(p["name"]!.GetValue<string>()),
         "serverCopy" => ServerCopy(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>(), p["world"]?.GetValue<bool>() ?? false),
         "serverRename" => ServerRename(p["from"]!.GetValue<string>(), p["to"]!.GetValue<string>()),
@@ -157,6 +162,80 @@ public sealed partial class Bridge
         _settings.Save();
         return new JsonObject { ["profile"] = dir, ["servers"] = ToNode(_ws.Servers()), ["saves"] = SavesNode() };
     }
+
+    // ---------- sandbox presets (SandboxPresets) ----------
+
+    private T Preset<T>(Func<T> f)
+    {
+        try { return f(); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("preset.", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(Texts.Error(new ValueError(ex.Message)), ex);
+        }
+    }
+
+    private JsonObject PresetsNode(string server)
+    {
+        var cfg = _ws.Open(server);
+        var tr = _ws.TranslationsFor(cfg, Texts.GameLang);
+        return new JsonObject
+        {
+            ["dir"] = SandboxPresets.UserDir(cfg.ProfileDir),
+            ["presets"] = new JsonArray(SandboxPresets.List(cfg.ProfileDir, _ws.GameDir).Select(x => (JsonNode)new JsonObject
+            {
+                ["id"] = x.Id, ["name"] = x.Name, ["game"] = x.Game, ["path"] = x.Path, ["challenge"] = x.Challenge,
+                ["spawn"] = x.Spawn is { } sp ? new JsonObject { ["x"] = sp.X, ["y"] = sp.Y, ["z"] = sp.Z } : null,
+                ["title"] = x.TextKey is { } k ? tr.GetExact(k, Texts.GameLang) ?? tr.Get(k, Texts.GameLang) ?? x.Name : x.Name,
+            }).ToArray()),
+        };
+    }
+
+    /// <summary>What applying a preset changes, against the values in the files: only the options that would change.</summary>
+    private JsonObject PresetPlan(string server, string id) => Preset(() =>
+    {
+        var cfg = _ws.Open(server);
+        var schema = _ws.SchemaFor(cfg);
+        var plan = SandboxPresets.Plan(SandboxPresets.Find(cfg.ProfileDir, _ws.GameDir, id), schema);
+        var changes = new JsonArray(SandboxPresets.Diff(cfg, schema, plan)
+            .Select(c => (JsonNode)new JsonObject { ["id"] = schema.Find(OptionKind.Sandbox, c.Key)!.Id, ["value"] = c.Value }).ToArray());
+        return new JsonObject
+        {
+            ["changes"] = changes,
+            ["unknown"] = new JsonArray(plan.Unknown.Select(k => (JsonNode)k).ToArray()),
+            ["invalid"] = new JsonArray(plan.Invalid.Select(k => (JsonNode)k).ToArray()),
+        };
+    });
+
+    /// <summary>Saves the world options as a preset of the game: values = the unsaved ones from the window, the rest as in the files.</summary>
+    private JsonObject PresetSave(string server, string name, bool overwrite, JsonObject? values) => Preset(() =>
+    {
+        var cfg = _ws.Open(server);
+        var schema = _ws.SchemaFor(cfg);
+        string? Value(OptionDef o) => values?[o.Key]?.GetValue<string>() ?? cfg.GetFileValue(o);
+        var path = SandboxPresets.Save(cfg.ProfileDir, name.Trim(), schema, Value, overwrite);
+        var o = PresetsNode(server);
+        o["saved"] = path;
+        return o;
+    });
+
+    /// <summary>A challenge's spawn point becomes the server's only spawn region, the way the game spawns a challenge's player.</summary>
+    private JsonObject PresetSpawn(string server, string id) => Preset(() =>
+    {
+        var cfg = _ws.Open(server);
+        var p = SandboxPresets.Find(cfg.ProfileDir, _ws.GameDir, id);
+        var title = p.TextKey is { } k ? _ws.TranslationsFor(cfg, Texts.GameLang).Get(k, Texts.GameLang) ?? p.Name : p.Name;
+        var r = SandboxPresets.SetSpawn(cfg, p, title);
+        return new JsonObject { ["ok"] = r.Ok, ["backup"] = r.BackupDir };
+    });
+
+    private JsonObject PresetDelete(string server, string id) => Preset(() =>
+    {
+        var cfg = _ws.Open(server);
+        var moved = SandboxPresets.Delete(cfg.ProfileDir, _ws.GameDir, id);
+        var o = PresetsNode(server);
+        o["movedTo"] = moved;
+        return o;
+    });
 
     // ---------- servers: new, copy, rename, delete (ServerManage) ----------
 

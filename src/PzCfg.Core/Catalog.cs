@@ -236,7 +236,7 @@ public sealed class Workspace
     {
         ProfileDir = profileDir ?? GameLocator.DefaultProfileDir;
         GameDir = gameDir ?? GameLocator.FindGameDir();
-        Schema = Schema.LoadBundled();
+        Schema = Schema.LoadBundled().WithGameDefaults(GameDir);
         GameVersion = Version.TryParse(Schema.GameVersion, out var v) ? v : new Version(42, 0);
     }
 

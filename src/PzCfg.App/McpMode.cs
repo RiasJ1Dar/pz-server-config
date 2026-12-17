@@ -238,6 +238,74 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate) return WorldOp(() => { var cfg = Open(server); return new { ok = true, putAside = WorldBackups.Reset(cfg.ProfileDir, cfg.Name) }; });
     }
 
+    private string PresetOp(Func<object> f)
+    {
+        try { return Json(f()); }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("preset.", StringComparison.Ordinal))
+        {
+            throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+        }
+    }
+
+    [McpServerTool(Name = "list_presets", ReadOnly = true, Idempotent = true)]
+    [Description("Sandbox (world option) presets: the game's own (Apocalypse, Outbreak, Extinction, Rising, SixMonthsLater; id game:<name>) " +
+                 "and the player's (<profile>\\Sandbox Presets\\<name>.cfg, saved in the game or with save_preset; id user:<name>).")]
+    public string ListPresets()
+    {
+        lock (ctx.Gate)
+            return Json(new { dir = SandboxPresets.UserDir(ctx.Workspace.ProfileDir),
+                presets = SandboxPresets.List(ctx.Workspace.ProfileDir, ctx.Workspace.GameDir).Select(p => new { p.Id, p.Name, game = p.Game, challenge = p.Challenge, spawn = p.Spawn, p.Path }) });
+    }
+
+    [McpServerTool(Name = "apply_preset", Destructive = false)]
+    [Description("Applies a preset to a server's or a single-player save's world options, like the game's Apply preset: every world option back to its default, then the preset's values. " +
+                 "Writes only what changes, after a backup. Options the server does not have (a mod that is not on) are skipped and listed. " +
+                 "A challenge (id challenge:…) gives its world options; with spawn=true its spawn point also becomes the server's only spawn region. " +
+                 "A challenge's scripted events (items, a generator, hordes, the cold) run in single player only, not on a server.")]
+    public string ApplyPreset([Description("Preset id from list_presets (or the name of your own preset)")] string preset,
+        [Description("Server name or save id; default: the first server")] string? server = null,
+        [Description("For a challenge on a server: also make its spawn point the only spawn region (the current ones go to a backup)")] bool spawn = false)
+    {
+        lock (ctx.Gate) return PresetOp(() =>
+        {
+            var cfg = Open(server, save: true);
+            var schema = ctx.Workspace.SchemaFor(cfg);
+            var found = SandboxPresets.Find(cfg.ProfileDir, ctx.Workspace.GameDir, preset);
+            if (spawn && (!found.Challenge || found.Spawn is null)) throw new McpException("spawn=true is for a challenge (challenge:…) only.");
+            if (spawn && cfg.Save is not null) throw new McpException("A single-player save keeps its spawn: spawn=true is for a server.");
+            var plan = SandboxPresets.Plan(found, schema);
+            var diff = SandboxPresets.Diff(cfg, schema, plan);
+            string? backup = null;
+            if (diff.Count > 0)
+            {
+                var r = cfg.Apply(schema, diff);
+                if (!r.Ok) throw new McpException(string.Join("; ", r.Errors.Select(e => e.Key + ": " + AppTexts.Load(ctx.Lang).Error(e.Error))));
+                backup = r.BackupDir;
+            }
+            string? spawnBackup = null;
+            if (spawn)
+            {
+                var gl = AppTexts.Load(ctx.Lang).GameLang;
+                var title = ctx.Workspace.TranslationsFor(cfg, gl).Get(found.TextKey!, gl) ?? found.Name;
+                spawnBackup = SandboxPresets.SetSpawn(cfg, found, title).BackupDir;
+            }
+            return new { ok = true, changed = diff.Count, unknown = plan.Unknown, invalid = plan.Invalid, backup, spawn = spawn ? found.Spawn : null, spawnBackup };
+        });
+    }
+
+    [McpServerTool(Name = "save_preset", Destructive = false)]
+    [Description("Saves a server's or a save's world options as a preset the game lists in New game and in the server settings: <profile>\\Sandbox Presets\\<name>.cfg. " +
+                 "An existing preset is replaced only with overwrite=true (the old file goes to pzcfg-backups\\_presets).")]
+    public string SavePreset([Description("Preset name: no . ; : \" \\ / * ? < > |")] string name,
+        [Description("Server name or save id; default: the first server")] string? server = null, [Description("Replace a preset of that name")] bool overwrite = false)
+    {
+        lock (ctx.Gate) return PresetOp(() =>
+        {
+            var cfg = Open(server, save: true);
+            return new { ok = true, path = SandboxPresets.Save(cfg.ProfileDir, name, ctx.Workspace.SchemaFor(cfg), cfg.GetFileValue, overwrite) };
+        });
+    }
+
     [McpServerTool(Name = "get_options", ReadOnly = true, Idempotent = true)]
     [Description("Lists options with their current values. Filter by a text query (name, key or description), by section, or to changed/invalid ones.")]
     public string GetOptions(

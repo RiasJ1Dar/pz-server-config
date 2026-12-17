@@ -591,6 +591,7 @@ $('pickProfile').addEventListener('click', async () => {
 $('openFolder').addEventListener('click', () => guard(() => call('openFolder', { server: S.server })));
 $('backupsBtn').addEventListener('click', showBackups);
 $('serversBtn').addEventListener('click', () => window.ServersView.open());
+$('presetsBtn').addEventListener('click', () => window.PresetsView.open());
 $('mcpBtn').addEventListener('click', showMcp);
 let searchTimer = 0;
 $('search').addEventListener('input', e => {
@@ -605,6 +606,19 @@ document.addEventListener('keydown', e => {
 
 window.App = {
   S, call, t, el, icon, toast, guard, updateSave, $, showView, confirmLeave,
+  // A preset's values as unsaved changes (checked by the program already); returns how many options change.
+  applyPending: changes => {
+    let n = 0;
+    for (const c of changes) {
+      const o = S.byId.get(c.id);
+      if (!o) continue;
+      if (c.value === fileValue(o) && o.status !== 'invalid') S.pending.delete(o.id); else S.pending.set(o.id, c.value);
+      S.errors.delete(o.id);
+      n++;
+    }
+    renderNav(); renderMain(); updateSave();
+    return n;
+  },
   reloadServer: () => guard(() => load(S.server, true)),
   // After a server was made, copied, renamed or deleted: the new list, with this one chosen.
   setServers: async (servers, pick) => {

@@ -27,7 +27,14 @@ public sealed class OptionDef
     /// <summary>Maximum string length; null or &lt;= 0 means no limit.</summary>
     public int? MaxLength { get; init; }
     /// <summary>Default in file form ("true", "5", "1.0", raw string); null when the game computes it.</summary>
-    public string? Default { get; init; }
+    public string? Default { get; internal set; }
+
+    internal OptionDef WithDefault(string value)
+    {
+        var copy = (OptionDef)MemberwiseClone();
+        copy.Default = value;
+        return copy;
+    }
     /// <summary>The game fills this option itself (random seed, ids).</summary>
     public bool Generated { get; init; }
     /// <summary>Group (server) or page (sandbox) in the game's menu; null when the menu does not show it.</summary>
@@ -77,6 +84,32 @@ public sealed class Schema
             SandboxPages = pages,
             Server = Server,
             Sandbox = Sandbox.Concat(extra).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// The game's sandbox defaults are not the numbers in its code: new SandboxOptions() loads the Apocalypse preset
+    /// (media\lua\shared\Sandbox\Apocalypse.lua) and makes its values the defaults. So a server the game creates, an option
+    /// missing from a SandboxVars file and "reset to default" all mean Apocalypse's value. Options it lacks keep the code's default.
+    /// </summary>
+    public Schema WithGameDefaults(string? gameDir)
+    {
+        var path = gameDir is null ? null : System.IO.Path.Combine(gameDir, "media", "lua", "shared", "Sandbox", "Apocalypse.lua");
+        if (path is null || !File.Exists(path)) return this;
+        Dictionary<string, string> values;
+        try { values = SandboxPresets.Read(new SandboxPreset("game:Apocalypse", "Apocalypse", true, path, null), this); }
+        catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException) { return this; }
+        var sandbox = Sandbox.Select(o =>
+            !o.Generated && values.TryGetValue(o.Key, out var v) && Values.Validate(o, v, out var norm) is null && norm != o.Default
+                ? o.WithDefault(norm) : o).ToList();
+        return new Schema
+        {
+            GameVersion = GameVersion,
+            SandboxFileVersion = SandboxFileVersion,
+            ServerGroups = ServerGroups,
+            SandboxPages = SandboxPages,
+            Server = Server,
+            Sandbox = sandbox,
         };
     }
 
