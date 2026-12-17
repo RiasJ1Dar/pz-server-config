@@ -127,6 +127,9 @@ public sealed partial class Bridge
         "worldNewWorld" => WorldNewWorld(p["server"]!.GetValue<string>()),
         "worldCopy" => WorldCopy(p["server"]!.GetValue<string>()),
         "worldRestore" => WorldRestore(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
+        "worldBackupDelete" => WorldBackupDelete(p["server"]!.GetValue<string>(), p["id"]!.GetValue<string>()),
+        "backupSpace" => BackupSpaceNode(p["server"]!.GetValue<string>()),
+        "deletedRecycle" => new JsonObject { ["count"] = BackupSpace.RecycleDeleted(_ws.ProfileDir) },
         "worldEditorPick" => WorldEditorPick(p["server"]!.GetValue<string>()),
         _ => throw new InvalidOperationException("Unknown method " + method),
     };

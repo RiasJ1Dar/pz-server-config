@@ -100,6 +100,15 @@ public static class WorldBackups
     private static string AsideDir(string profile, string name, string? reason) =>
         Path.Combine(AppDir(profile), name + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + (reason is null ? "" : "-" + reason));
 
+    /// <summary>Sends one of this app's world copies to the Recycle Bin (the game's own backups are the game's to rotate).</summary>
+    public static string Delete(string profile, string name, string id)
+    {
+        if (!id.StartsWith(AppPrefix, StringComparison.Ordinal)) throw new InvalidOperationException("backup.notOurs");
+        var b = Find(profile, name, id);
+        BackupSpace.Recycle(b.Path);
+        return b.Path;
+    }
+
     /// <summary>A copy of the world as it is now (the server must be stopped: it writes the world while it runs).</summary>
     public static WorldBackup Copy(string profile, string name)
     {

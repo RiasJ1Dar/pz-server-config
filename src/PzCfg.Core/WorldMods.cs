@@ -286,6 +286,7 @@ public static class WorldMods
             backup = Path.Combine(backupRoot, mod.Id + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(backupRoot);
             Directory.Move(dst, backup);
+            BackupSpace.PruneMods(backupRoot);
         }
         var tmp = dst + ".pzcfg-tmp";
         if (Directory.Exists(tmp)) Directory.Delete(tmp, true);

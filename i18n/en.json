@@ -554,7 +554,16 @@
     "worldSpawnInside": "{0}, {1}, floor {2} (inside)",
     "worldSpawnEntrance": "{0}, {1} (entrance, top of the stairs)",
     "worldSpawnConfirm": "New characters on server {0} will start in \"{1}\". The current spawn regions are replaced by one; the old file goes to backups. Go on?",
-    "worldSpawnDone": "New characters now start in \"{0}\" ({1} points). Old spawns: {2}"
+    "worldSpawnDone": "New characters now start in \"{0}\" ({1} points). Old spawns: {2}",
+    "worldBackupDelete": "Delete copy",
+    "worldBackupDeleteConfirm": "Delete the world copy from {0}? It goes to the Windows Recycle Bin, where it can be restored. Windows may delete a very large copy at once, without the Recycle Bin.",
+    "worldBackupDeleted": "World copy sent to the Recycle Bin: {0}",
+    "spaceTitle": "Disk space",
+    "spaceLine": "This app's backups in {0} take {1}: this server's settings — {2} ({3}), world copies — {4} ({5}), old mod copies — {6} ({7}), deleted servers — {8} ({9}).",
+    "spaceRules": "The 100 newest settings backups per server are kept, and the 3 newest copies of each mod. World copies are never removed by the app itself.",
+    "spaceDeleted": "Deleted servers to the Recycle Bin",
+    "spaceDeletedConfirm": "Send {0} deleted servers (files and worlds) to the Windows Recycle Bin?",
+    "spaceDeletedDone": "Deleted servers sent to the Recycle Bin: {0}"
   },
   "err": {
     "boolean": "Must be true or false",
@@ -651,7 +660,8 @@
     "update.failed": "Could not update: {0}",
     "world.noWork": "There is no folder {0}.",
     "world.editorFailed": "The world editor did not start: {0}",
-    "world.noSpawn": "The built mod has no bunker to start in."
+    "world.noSpawn": "The built mod has no bunker to start in.",
+    "backup.notOurs": "The game made this copy and replaces such copies itself. Only this app's copies can be deleted."
   },
   "sections": {
     "_mods": "Mods and map",

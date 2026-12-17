@@ -179,7 +179,7 @@ window.WorldView = (() => {
     await load(true);
   }
 
-  const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const size = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : n <= 0 ? '0 KB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
   // The server under the embedded editor: its world mods, the Bunker Lift and the world itself, in one line.
   function strip(s) {
@@ -281,7 +281,28 @@ window.WorldView = (() => {
         toast(r.aside ? t('worldRestoredAside', b.time, r.aside) : t('worldRestored', b.time));
         W.state = null;
         if (done) done();
-      } }, icon('undo'), el('span', { text: t('worldRestore') }))));
+      } }, icon('undo'), el('span', { text: t('worldRestore') })),
+      b.id.startsWith('app:') ? el('button', { class: 'btn icon ghost sm danger', type: 'button', title: t('worldBackupDelete'), 'aria-label': t('worldBackupDelete'), onclick: async () => {
+        if (!window.confirm(t('worldBackupDeleteConfirm', b.time))) return;
+        const r = await guard(() => call('worldBackupDelete', { server, id: b.id }));
+        if (!r) return;
+        toast(t('worldBackupDeleted', r.path));
+        W.state = null;
+        if (done) done();
+      } }, icon('x')) : null));
+    const sp = await guard(() => call('backupSpace', { server }));
+    const space = sp ? el('div', { class: 'world-space' },
+      el('h3', { text: t('spaceTitle') }),
+      el('p', { class: 'hint', text: t('spaceLine', sp.root, size(sp.total), size(sp.settings), sp.settingsCount, size(sp.worlds), sp.worldsCount,
+        size(sp.mods), sp.modsCount, size(sp.deleted), sp.deletedCount) }),
+      el('p', { class: 'hint', text: t('spaceRules') }),
+      sp.deletedCount ? el('div', { class: 'row' }, el('button', { class: 'btn sm', type: 'button', onclick: async () => {
+        if (!window.confirm(t('spaceDeletedConfirm', sp.deletedCount))) return;
+        const r = await guard(() => call('deletedRecycle'));
+        if (!r) return;
+        toast(t('spaceDeletedDone', r.count));
+        if (done) done();
+      } }, icon('x'), el('span', { text: t('spaceDeleted') }))) : null) : null;
     return el('div', { class: 'world-backups-section' },
       el('h3', { text: t('worldBackups') }),
       el('p', { class: 'hint', text: t('worldBackupsIntro') }),
@@ -289,7 +310,8 @@ window.WorldView = (() => {
         const r = await guard(() => call('worldCopy', { server }));
         if (r) { toast(t('worldCopied', r.dir)); W.state = null; if (done) done(true); }
       } }, icon('save'), el('span', { text: t('worldCopy') }))) : null,
-      rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }));
+      rows.length ? el('div', { class: 'world-backups' }, ...rows) : el('p', { class: 'hint', text: t('worldBackupsNone') }),
+      space);
   }
 
   return {

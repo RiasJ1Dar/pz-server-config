@@ -45,6 +45,26 @@ public sealed partial class Bridge
         catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
     }
 
+    private JsonObject WorldBackupDelete(string server, string id)
+    {
+        var cfg = _ws.Open(server);
+        try { return new JsonObject { ["path"] = WorldBackups.Delete(cfg.ProfileDir, cfg.Name, id) }; }
+        catch (InvalidOperationException ex) { throw new InvalidOperationException(WorldError(ex), ex); }
+    }
+
+    private JsonObject BackupSpaceNode(string server)
+    {
+        var s = BackupSpace.Info(_ws.Open(server));
+        return new JsonObject
+        {
+            ["root"] = s.Root, ["total"] = s.Total,
+            ["settings"] = s.Settings, ["settingsCount"] = s.SettingsCount,
+            ["worlds"] = s.Worlds, ["worldsCount"] = s.WorldsCount,
+            ["mods"] = s.Mods, ["modsCount"] = s.ModsCount,
+            ["deleted"] = s.Deleted, ["deletedCount"] = s.DeletedCount,
+        };
+    }
+
     private JsonObject WorldState(string server)
     {
         var cfg = _ws.Open(server);

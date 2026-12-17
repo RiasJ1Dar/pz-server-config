@@ -89,6 +89,19 @@ public class WorldModsTests : IDisposable
     }
 
     [Fact]
+    public void OldModCopiesAreKeptToThreePerMod()
+    {
+        foreach (var t in new[] { "20261201-100000", "20261202-100000", "20261203-100000", "20261204-100000", "20261205-100000" })
+            Write($@"bk\Bunker-{t}\42\mod.info");
+        Write(@"bk\Other-20261201-100000\42\mod.info");
+        Write(@"bk\not a copy\x.txt");
+        var removed = BackupSpace.PruneMods(Path.Combine(root, "bk"));
+        Assert.Equal(["Bunker-20261201-100000", "Bunker-20261202-100000"], removed.Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(["Bunker-20261203-100000", "Bunker-20261204-100000", "Bunker-20261205-100000", "Other-20261201-100000", "not a copy"],
+            Directory.GetDirectories(Path.Combine(root, "bk")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void AChosenWorkFolder()
     {
         // "mods" itself means the folder above it; a project in mods\ or PZ Mapping Tools makes it known
