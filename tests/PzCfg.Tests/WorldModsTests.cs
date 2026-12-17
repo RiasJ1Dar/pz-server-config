@@ -84,6 +84,8 @@ public class WorldModsTests : IDisposable
         // The editor's own points win: a free square in the biggest room
         Write(@"m\42\worlded-spawns.json", """{"api": 1, "spawns": [{"index": 0, "basement": "b", "entry": {"x": 8175, "y": 12399, "z": 0}, "x": 8190, "y": 12380, "z": -13, "room": "hall", "free": true}, {"index": 1, "basement": "h", "x": 10601, "y": 9312, "z": -1, "free": false}]}""");
         Assert.Equal([new WorldSpawn(8190, 12380, -13, true), new WorldSpawn(10601, 9312, -1, true)], WorldMods.Spawns(Path.Combine(root, "m")));
+        Write(@"m\42\worlded-spawns.json", """{"api": 1, "spawns": [{"kind": "start", "x": 8000, "y": 12000, "z": 0}, {"kind": "basement", "index": 0, "x": 8190, "y": 12380, "z": -13}]}""");
+        Assert.Equal([new WorldSpawn(8000, 12000, 0, false)], WorldMods.Spawns(Path.Combine(root, "m")));
         Write(@"m\42\worlded-spawns.json", """{"api": 2, "spawns": []}""");  // a format this app does not know: as before
         Assert.Equal(2, WorldMods.Spawns(Path.Combine(root, "m")).Count);
     }

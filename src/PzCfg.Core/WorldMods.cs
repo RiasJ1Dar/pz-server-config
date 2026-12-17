@@ -208,7 +208,10 @@ public static class WorldMods
         {
             if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonObject j && j["api"]?.GetValue<int>() == 1 && j["spawns"] is JsonArray a)
             {
-                foreach (var e in a.OfType<JsonObject>())
+                // The project's own start point (kind "start"), when there is one, is where players start; else the basements.
+                var rows = a.OfType<JsonObject>().ToList();
+                var start = rows.Where(e => e["kind"]?.GetValue<string>() == "start").ToList();
+                foreach (var e in start.Count > 0 ? start : rows.Where(e => (e["kind"]?.GetValue<string>() ?? "basement") == "basement"))
                     if (e["x"]?.GetValue<int>() is { } x && e["y"]?.GetValue<int>() is { } y && e["z"]?.GetValue<int>() is { } z)
                         list.Add(new WorldSpawn(x, y, z, z < 0));
                 if (list.Count > 0) return list;
