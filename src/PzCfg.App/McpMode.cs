@@ -664,6 +664,41 @@ public sealed class PzTools(McpContext ctx)
         });
     }
 
+    [McpServerTool(Name = "set_restart_schedule", Destructive = false)]
+    [Description("Scheduled restarts of a dedicated server started by this app (start_server or its start script); the game has none of its own. " +
+                 "At each time the players are warned (servermsg) the given minutes before, the world is saved and the server quits; the start script starts it again, updating the mods first. " +
+                 "Uses RCON, so the server gets an RCON password if it has none. Takes effect on the next start_server. Not for a server hosted from the game. Empty times turns it off.")]
+    public string SetRestartSchedule(
+        [Description("Times of day, local, HH:mm, e.g. [\"06:00\", \"18:00\"]; empty = no scheduled restarts")] string[] times,
+        [Description("Server name; default: the first server")] string? server = null,
+        [Description("Minutes before a restart to warn the players; default 10, 5, 1")] int[]? warn = null)
+    {
+        lock (ctx.Gate)
+        {
+            var cfg = Open(server);
+            var settings = Settings.Load();
+            settings.Restarts ??= new Dictionary<string, RestartPlan>(StringComparer.OrdinalIgnoreCase);
+            if (times.Length == 0)
+            {
+                settings.Restarts.Remove(cfg.Name);
+                settings.Save();
+                return Json(new { ok = true, server = cfg.Name, restart = (RestartPlan?)null });
+            }
+            RestartPlan plan;
+            try { plan = ServerRestart.Normalize(new RestartPlan(times, warn ?? ServerRestart.DefaultWarn)); }
+            catch (InvalidOperationException ex) when (ex.Message.StartsWith("restart.", StringComparison.Ordinal))
+            {
+                throw new McpException(AppTexts.Load(ctx.Lang).Error(new ValueError(ex.Message)));
+            }
+            var r = RconApi.Enable(cfg, ctx.Workspace.SchemaFor(cfg));
+            if (!r.Ok) throw new McpException(string.Join("; ", r.Errors.Select(e => e.Key + ": " + AppTexts.Load(ctx.Lang).Error(e.Error))));
+            settings.Restarts[cfg.Name] = plan;
+            settings.Save();
+            return Json(new { ok = true, server = cfg.Name, restart = plan, next = ServerRestart.Next(DateTime.Now, ServerRestart.ParseTimes(plan.Times)), rconBackup = r.BackupDir,
+                note = "Takes effect on the next start_server (the start script is written then)." });
+        }
+    }
+
     [McpServerTool(Name = "start_server", Destructive = false)]
     [Description("Starts a separate dedicated server with this profile and server name in its own console window. It writes <profile>\\pzcfg-launch\\<server>.bat, " +
         "which first updates the Workshop mods with steamcmd (unless updateMods=false) and then runs the server like StartServer64.bat. " +
@@ -681,7 +716,7 @@ public sealed class PzTools(McpContext ctx)
         lock (ctx.Gate)
         {
             var cfg = Open(server);
-            var o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb, updateServer);
+            var o = Launcher.Options(Settings.Load(), install ?? ctx.Install, steamcmd ?? ctx.SteamCmd, updateMods, nosteam is null ? null : !nosteam.Value, memoryGb, updateServer, cfg.Name);
             if (!DedicatedServer.IsInstall(o.InstallDir)) throw new McpException($"No dedicated server in '{o.InstallDir}'. Give install=.");
             if (o.UpdateMods && o.SteamCmd is null) throw new McpException("steamcmd.exe was not found. Give steamcmd= or updateMods=false.");
             var path = scriptOnly ? Launcher.WriteScript(ctx.Workspace.ProfileDir, cfg.Name, o) : Launcher.Start(ctx.Workspace.ProfileDir, cfg.Name, o);

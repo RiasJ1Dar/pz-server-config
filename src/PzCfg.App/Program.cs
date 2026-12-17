@@ -13,11 +13,15 @@ public sealed record CliOptions(bool Mcp, string? Profile, string? Server, strin
     public string? Install { get; init; }
     public string? SteamCmd { get; init; }
     public bool NoSteam { get; init; }
+    /// <summary>--restarter --at 06:00,18:00 --warn 10,5,1: the scheduled-restart helper the start script runs next to the server.</summary>
+    public bool Restarter { get; init; }
+    public string? At { get; init; }
+    public string? Warn { get; init; }
 
     public static CliOptions Parse(string[] args)
     {
-        bool mcp = false, update = false, updateServer = false, nosteam = false;
-        string? profile = null, server = null, lang = null, install = null, steamcmd = null;
+        bool mcp = false, update = false, updateServer = false, nosteam = false, restarter = false;
+        string? profile = null, server = null, lang = null, install = null, steamcmd = null, at = null, warn = null;
         for (var i = 0; i < args.Length; i++)
         {
             var a = args[i];
@@ -33,9 +37,13 @@ public sealed record CliOptions(bool Mcp, string? Profile, string? Server, strin
                 case "--install": install = Next(); break;
                 case "--steamcmd": steamcmd = Next(); break;
                 case "--nosteam": nosteam = true; break;
+                case "--restarter": restarter = true; break;
+                case "--at": at = Next(); break;
+                case "--warn": warn = Next(); break;
             }
         }
-        return new CliOptions(mcp, profile, server, lang) { UpdateMods = update, UpdateServer = updateServer, Install = install, SteamCmd = steamcmd, NoSteam = nosteam };
+        return new CliOptions(mcp, profile, server, lang) { UpdateMods = update, UpdateServer = updateServer, Install = install, SteamCmd = steamcmd, NoSteam = nosteam,
+            Restarter = restarter, At = at, Warn = warn };
     }
 }
 
@@ -46,6 +54,7 @@ public static class Program
     {
         var options = CliOptions.Parse(args);
         if (options.Mcp) return McpMode.RunAsync(options).GetAwaiter().GetResult();
+        if (options.Restarter) return Launcher.RunRestarter(options);
         if (options.UpdateMods || options.UpdateServer) return Launcher.RunCli(options);
 
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };

@@ -11,7 +11,9 @@ public sealed record LaunchOptions(
     bool UpdateMods = true,
     bool Steam = true,
     int MemoryGb = 8,
-    bool UpdateServer = true);
+    bool UpdateServer = true,
+    RestartPlan? Restart = null,
+    string? Lang = null);
 
 /// <summary>One Workshop item after a steamcmd run.</summary>
 public sealed record WorkshopItemResult(string Id, bool Ok, string? Message);
@@ -264,6 +266,13 @@ public static class DedicatedServer
         var sb = new System.Text.StringBuilder();
         sb.Append("@echo off").Append(nl).Append("chcp 65001 >nul").Append(nl);
         sb.Append("rem PZ Server Config: start of the dedicated server \"").Append(server).Append('"').Append(nl);
+        var flag = ServerRestart.FlagPath(profile, server);
+        if (o.Restart is not null)
+        {
+            sb.Append("rem Restarts at ").Append(string.Join(", ", o.Restart.Times)).Append(": the helper quits the server and leaves ")
+              .Append(Path.GetFileName(flag)).Append("; then this script starts it again.").Append(nl);
+            sb.Append(":loop").Append(nl);
+        }
         // The server itself is updated only where steamcmd installed it: Steam keeps a Steam library's copy current.
         var updateServer = o.UpdateServer && !ServerInstall.Manifest(o.InstallDir, ServerAppId).SteamLibrary;
         if (o.UpdateMods || updateServer)
@@ -277,8 +286,26 @@ public static class DedicatedServer
             sb.Append(nl);
             sb.Append("if errorlevel 1 echo Something was not updated; see the log above or in the app.").Append(nl);
         }
+        if (o.Restart is not null)
+        {
+            sb.Append("if exist ").Append(Quote(flag)).Append(" del ").Append(Quote(flag)).Append(nl);
+            sb.Append("start \"\" /b ").Append(Quote(appExe)).Append(" --restarter --profile ").Append(Quote(profile))
+              .Append(" --server ").Append(Quote(server)).Append(" --at ").Append(string.Join(',', o.Restart.Times))
+              .Append(" --warn ").Append(o.Restart.Warn.Count == 0 ? "0" : string.Join(',', o.Restart.Warn));
+            if (o.Lang is not null) sb.Append(" --lang ").Append(o.Lang);
+            sb.Append(nl);
+        }
         sb.Append("cd /d ").Append(Quote(o.InstallDir)).Append(nl);
         sb.Append(Quote(java)).Append(' ').Append(string.Join(' ', JavaArgs(profile, server, o.Steam, o.MemoryGb).Select(Quote))).Append(nl);
+        if (o.Restart is not null)
+        {
+            sb.Append("if exist ").Append(Quote(flag)).Append(" (").Append(nl);
+            sb.Append("  del ").Append(Quote(flag)).Append(nl);
+            sb.Append("  echo [PZ Server Config] Scheduled restart: starting the server again in 10 s...").Append(nl);
+            sb.Append("  timeout /t 10 /nobreak >nul").Append(nl);
+            sb.Append("  goto loop").Append(nl);
+            sb.Append(')').Append(nl);
+        }
         sb.Append("pause").Append(nl);
         return sb.ToString();
     }

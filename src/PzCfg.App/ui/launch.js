@@ -137,6 +137,8 @@ window.LaunchView = (() => {
       el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchMemory') }), mem,
         el('small', { class: 'hint', text: t('launchMemoryHint', s.memoryDefault) }))));
 
+    main.append(restartPanel(s));
+
     const present = new Set(s.present);
     const failed = new Map((L.result?.items ?? []).filter(i => !i.ok).map(i => [i.id, i.message]));
     main.append(panel(t('launchWorkshop', s.workshop.length),
@@ -162,6 +164,38 @@ window.LaunchView = (() => {
   }
 
   const logBox = () => el('pre', { class: 'launch-log', id: 'launchLog', text: L.log.join('\n') });
+
+  // Scheduled restarts: the start script loops, and a helper next to the server warns, saves and quits it at the times.
+  function restartPanel(s) {
+    const r = s.restart;
+    const times = el('input', { type: 'text', value: (r?.times ?? ['06:00']).join(', '), placeholder: '06:00, 18:00', 'aria-label': t('launchRestartTimes'), spellcheck: 'false' });
+    const warn = el('input', { type: 'text', value: (r?.warn ?? [10, 5, 1]).join(', '), placeholder: '10, 5, 1', 'aria-label': t('launchRestartWarn'), spellcheck: 'false' });
+    const plan = () => ({
+      times: times.value.split(/[,;\s]+/).filter(Boolean),
+      warn: warn.value.split(/[,;\s]+/).filter(Boolean).map(x => parseInt(x, 10)).filter(x => !Number.isNaN(x)),
+    });
+    const save = async (on) => {
+      const st = await guard(() => call('launchSet', { server: L.server, restart: on ? plan() : null }));
+      if (!st) return;
+      L.state = st; render();
+      if (on) toast(t('launchRestartSaved') + (s.rcon ? '' : ' ' + t('launchRestartRcon')));
+    };
+    times.addEventListener('change', () => { if (r) save(true); });
+    warn.addEventListener('change', () => { if (r) save(true); });
+    const next = r ? nextRestart(r.times) : null;
+    return panel(t('launchRestart'),
+      check(t('launchRestartOn'), !!r, v => save(v), t('launchRestartHint')),
+      el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartTimes') }), times),
+      el('label', { class: 'launch-field' }, el('span', { class: 'muted', text: t('launchRestartWarn') }), warn),
+      next ? el('p', { class: 'hint', text: t('launchRestartNext', next) }) : null);
+  }
+
+  function nextRestart(times) {
+    const now = new Date();
+    const at = times.map(x => { const [h, m] = x.split(':').map(Number); const d = new Date(now); d.setHours(h, m, 0, 0); if (d <= now) d.setDate(d.getDate() + 1); return d; })
+      .sort((a, b) => a - b)[0];
+    return at ? at.toLocaleString(A.S.lang === 'en' ? 'en-GB' : 'uk-UA', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  }
 
   // The game's and the server's version (as the game shows it): a player can join only a server of the same version.
   function versionsPanel(s) {

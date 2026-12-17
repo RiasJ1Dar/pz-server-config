@@ -10,13 +10,15 @@ public static class Launcher
 {
     /// <summary>What a start uses: the app's settings, with anything given explicitly put first.</summary>
     public static LaunchOptions Options(Settings s, string? install = null, string? steamCmd = null, bool? updateMods = null,
-        bool? steam = null, int? memoryGb = null, bool? updateServer = null) => new(
+        bool? steam = null, int? memoryGb = null, bool? updateServer = null, string? server = null) => new(
         InstallDir: (install ?? s.ServerInstall ?? DedicatedServer.FindInstall()) is { Length: > 0 } dir ? DedicatedServer.RealPath(dir) : "",
         SteamCmd: DedicatedServer.FindSteamCmd(steamCmd ?? s.SteamCmd),
         UpdateMods: updateMods ?? s.UpdateMods ?? true,
         Steam: steam ?? s.SteamMode ?? true,
         MemoryGb: Math.Clamp(memoryGb ?? s.MemoryGb ?? DedicatedServer.DefaultMemoryGb(), 1, 64),
-        UpdateServer: updateServer ?? s.UpdateServer ?? true);
+        UpdateServer: updateServer ?? s.UpdateServer ?? true,
+        Restart: server is not null ? s.Restarts?.GetValueOrDefault(server) : null,
+        Lang: s.Lang);
 
     /// <summary>The start script of a server: &lt;profile&gt;\pzcfg-launch\&lt;server&gt;.bat.</summary>
     public static string ScriptPath(string profile, string server) => Path.Combine(profile, "pzcfg-launch", server + ".bat");
@@ -61,6 +63,41 @@ public static class Launcher
 
     [DllImport("kernel32.dll")]
     private static extern bool AttachConsole(int pid);
+
+    /// <summary>
+    /// PzServerConfig.exe --restarter --profile &lt;dir&gt; --server &lt;name&gt; --at 06:00,18:00 --warn 10,5,1 [--lang uk|en]:
+    /// what the start script runs next to the server when it has a restart schedule (ServerRestart.RunAsync).
+    /// </summary>
+    public static int RunRestarter(CliOptions o)
+    {
+        AttachConsole(-1);
+        var output = Console.Out;
+        void Log(string line) { lock (output) { output.WriteLine("[PZ Server Config] " + line); output.Flush(); } }
+        try
+        {
+            var settings = Settings.Load();
+            var ws = new Workspace(o.Profile is not null && Directory.Exists(o.Profile) ? o.Profile : settings.Profile);
+            var server = o.Server ?? throw new InvalidOperationException("--server is missing");
+            var texts = AppTexts.Load(o.Lang ?? settings.Lang ?? "uk");
+            var plan = new RestartPlan((o.At ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+                (o.Warn ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(w => int.TryParse(w, out var m) ? m : 0).Where(m => m > 0).ToList());
+            var host = new ServerRestart.Host
+            {
+                Running = () => ServerProcess.Find(ws.ProfileDir, server).Count > 0,
+                Rcon = cmd => RconApi.RunAsync(ws.Open(server), cmd),
+                WarnText = m => texts.App("restartWarn", m),
+                NowText = texts.App("restartNow"),
+                Flag = ServerRestart.FlagPath(ws.ProfileDir, server),
+                Log = Log,
+            };
+            return ServerRestart.RunAsync(plan, host).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Log("Restart helper: " + ex.Message);
+            return 1;
+        }
+    }
 
     /// <summary>
     /// PzServerConfig.exe --update-mods --profile &lt;dir&gt; --server &lt;name&gt; [--install &lt;dir&gt;] [--steamcmd &lt;exe&gt;] [--nosteam]:

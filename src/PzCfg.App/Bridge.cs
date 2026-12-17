@@ -614,6 +614,8 @@ public sealed partial class Bridge
                 .Where(id => Directory.Exists(Path.Combine(DedicatedServer.WorkshopContentDir(o.InstallDir), id))).ToList()),
             ["script"] = script,
             ["scriptExists"] = File.Exists(script),
+            ["restart"] = _settings.Restarts?.GetValueOrDefault(server) is { } rp ? ToNode(rp) : null,
+            ["rcon"] = RconApi.Settings(cfg).Password.Length > 0,
             ["updating"] = _updating,
         };
     }
@@ -626,9 +628,32 @@ public sealed partial class Bridge
         if (p["updateServer"] is { } us) _settings.UpdateServer = us.GetValue<bool>();
         if (p["steam"] is { } st) _settings.SteamMode = st.GetValue<bool>();
         if (p.ContainsKey("memoryGb")) _settings.MemoryGb = p["memoryGb"]?.GetValue<int>();
+        if (p.ContainsKey("restart")) SetRestart(p["server"]!.GetValue<string>(), p["restart"] as JsonObject);
         _settings.Save();
         _ws.ServerInstallDir = Launcher.Options(_settings).InstallDir is { Length: > 0 } inst ? inst : null;
         return LaunchState(p["server"]!.GetValue<string>());
+    }
+
+    /// <summary>Sets or (null) clears a server's restart schedule; the helper talks over RCON, so the server gets an RCON password.</summary>
+    private void SetRestart(string server, JsonObject? plan)
+    {
+        _settings.Restarts ??= new Dictionary<string, RestartPlan>(StringComparer.OrdinalIgnoreCase);
+        if (plan is null) { _settings.Restarts.Remove(server); return; }
+        RestartPlan rp;
+        try
+        {
+            rp = ServerRestart.Normalize(new RestartPlan(
+                plan["times"]!.AsArray().Select(n => n!.GetValue<string>()).ToList(),
+                plan["warn"]!.AsArray().Select(n => n!.GetValue<int>()).ToList()));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.StartsWith("restart.", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(Texts.Error(new ValueError(ex.Message)), ex);
+        }
+        var cfg = _ws.Open(server);
+        var r = RconApi.Enable(cfg, _ws.SchemaFor(cfg));
+        if (!r.Ok) throw new InvalidOperationException(string.Join("; ", r.Errors.Select(e => Texts.Error(e.Error))));
+        _settings.Restarts[server] = rp;
     }
 
     private JsonObject PickInstall(string server)
@@ -646,7 +671,7 @@ public sealed partial class Bridge
 
     private JsonObject LaunchScript(string server, bool start)
     {
-        var o = Launcher.Options(_settings);
+        var o = Launcher.Options(_settings, server: server);
         var path = start ? Launcher.Start(_ws.ProfileDir, server, o) : Launcher.WriteScript(_ws.ProfileDir, server, o);
         var res = LaunchState(server);
         res["written"] = path;
@@ -870,6 +895,8 @@ public sealed class Settings
     public bool? UpdateServer { get; set; }
     public bool? SteamMode { get; set; }
     public int? MemoryGb { get; set; }
+    /// <summary>Scheduled restarts per server name (the start script of that server runs the helper).</summary>
+    public Dictionary<string, RestartPlan>? Restarts { get; set; }
     /// <summary>The world editor's folder (worldeditor.py); null = found next to this app's "apps" folder.</summary>
     public string? WorldEditorDir { get; set; }
 
