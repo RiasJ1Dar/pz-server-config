@@ -54,8 +54,8 @@
 
 | Файл | Розмір | Що потрібно |
 |---|---|---|
-| `PzServerConfig.exe` | ≈ 5 МБ | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
-| `PzServerConfig-selfcontained.exe` | ≈ 60 МБ | нічого: .NET уже всередині |
+| `PzServerConfig.exe` | ≈ 38 МБ (з них 30 МБ — вбудований редактор світу) | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| `PzServerConfig-selfcontained.exe` | ≈ 92 МБ | нічого: .NET уже всередині |
 
 Обом файлам потрібен Microsoft Edge WebView2 Runtime. У Windows 10/11 він зазвичай уже встановлений.
 
@@ -163,7 +163,7 @@ A Windows app for setting up a **Project Zomboid (Build 42)** server. It edits `
 
 Screenshots are in the Ukrainian section above (the map picture, map files and isometric sprites there are the game's own, © The Indie Stone; the app reads them from your install and does not ship them).
 
-Downloads: `PzServerConfig.exe` (≈ 5 MB) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 60 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
+Downloads: `PzServerConfig.exe` (≈ 38 MB, 30 MB of it the built-in world editor) needs the .NET 10 Desktop Runtime; `PzServerConfig-selfcontained.exe` (≈ 92 MB) needs nothing. Both need the WebView2 Runtime, which Windows 10/11 usually already has. The files are signed with the author's **self-signed** certificate, so other PCs show "unknown publisher"; check them against `SHA256SUMS.txt`.
 
 Command line: `--profile <dir>`, `--server <name>`, `--lang uk|en`, `--mcp`; for a separate dedicated server `--install <server dir>` and `--steamcmd <steamcmd.exe>` (defaults for `update_workshop_mods` and `start_server` in MCP). MCP setup and build steps are in the Ukrainian section above; the commands are the same.
 
